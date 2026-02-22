@@ -1,0 +1,26 @@
+# =====================================
+# generator=datazen
+# version=3.2.3
+# hash=ccf41237e554309f0c9603455cb25ee0
+# =====================================
+---
+project:
+  name: rp2350
+
+  github: {owner: &self libre-embedded}
+  version: {major: 0, minor: 1, patch: 0}
+variants:
+  clang:
+    suffix: &clang_version "-19"
+    enabled: false
+
+  # Disable regular targets.
+  debug:
+    enabled: false
+  opt:
+    enabled: false
+  clang-opt:
+    enabled: false
+
+includes:
+  - local/yambs.yaml

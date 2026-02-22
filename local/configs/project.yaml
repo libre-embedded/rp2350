@@ -1,0 +1,12 @@
+---
+name: rp2350
+description: RP2350 firmware applications.
+owner: libre-embedded
+embedded: true
+
+main_branch: main
+
+version:
+  major: 0
+  minor: 1
+  patch: 0

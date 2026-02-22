@@ -1,0 +1,10 @@
+---
+includes:
+  - ../config/python/yambs/cflag_groups.yaml
+
+default_target: rp2350
+
+variants:
+  rp2350:
+    prefix: "arm-picolibc-eabi-"
+    cflag_groups: [picolib]
