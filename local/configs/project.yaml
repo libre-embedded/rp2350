@@ -4,7 +4,7 @@ description: RP2350 firmware applications.
 owner: libre-embedded
 embedded: true
 
-main_branch: main
+main_branch: master
 
 version:
   major: 0

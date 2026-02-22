@@ -2,13 +2,13 @@
     =====================================
     generator=datazen
     version=3.2.3
-    hash=9ad5f9c7687ad16becdf6bc6f550562b
+    hash=dd5db51af69706069817602f51a70ff5
     =====================================
 -->
 
 # rp2350 ([0.1.0](https://github.com/libre-embedded/rp2350/releases/tag/0.1.0))
 
-[![codecov](https://codecov.io/gh/libre-embedded/rp2350/branch/main/graph/badge.svg)](https://codecov.io/gh/libre-embedded/rp2350)
+[![codecov](https://codecov.io/gh/libre-embedded/rp2350/branch/master/graph/badge.svg)](https://codecov.io/gh/libre-embedded/rp2350)
 ![Build Status](https://github.com/libre-embedded/rp2350/actions/workflows/yambs-project.yml/badge.svg)
 
 *RP2350 firmware applications.*
