@@ -8,3 +8,13 @@ variants:
   rp2350:
     prefix: "arm-picolibc-eabi-"
     cflag_groups: [picolib]
+
+dependencies:
+  - github: {repo: picolibc-semihost, owner: &owner libre-embedded}
+    as_source: true
+  - github: {repo: coral, owner: *owner}
+    as_source: true
+  - github: {repo: hal-rp2350, owner: *owner}
+    as_source: true
+  - github: {repo: hal-rp2xxx, owner: *owner}
+    as_source: true
