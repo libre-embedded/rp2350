@@ -3,4 +3,4 @@ includes:
   - config/python/ifgen/settings.yaml
   - package://ifgen/plugins/struct_receiver.yaml
 
-namespace: [rp2350]
+namespace: [RP2350]

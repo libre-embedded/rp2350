@@ -2,12 +2,33 @@
 includes:
   - ../config/python/yambs/cflag_groups.yaml
 
+# RP2350_ARM_NS, RP2350_ARM_S, RP2350_RISCV
+uf2_family: RP2350_ARM_NS
 default_target: rp2350
+
+cflag_groups:
+  rp2350: [-g, -ggdb]
+
+ldflag_groups:
+  rp2350: [-Tsrc/crt0/link.ld]
+
+common_cflags:
+  # Same as yambs default.
+  - -Wall
+  - -Werror
+  - -Wextra
+  - -Wpedantic
+  - -ffunction-sections
+  # Additions below.
+  - -Wno-address-of-packed-member
+  - -Wno-pragma-once-outside-header  # for editing
 
 variants:
   rp2350:
     prefix: "arm-picolibc-eabi-"
-    cflag_groups: [picolib]
+    cflag_groups: [picolib, m33, armv8m]
+    ldflag_groups: [semihost]
+    targets: [uf2s]
 
 dependencies:
   - github: {repo: picolibc-semihost, owner: &owner libre-embedded}
