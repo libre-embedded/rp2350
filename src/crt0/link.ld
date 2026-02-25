@@ -4,7 +4,8 @@ __ram = 0x20000000;
 __ram_size = 520k;
 __stack_size = 8k;
 
-ENTRY(_start)
+/* _start */
+ENTRY(_entry_point)
 
 MEMORY
 {
@@ -23,13 +24,14 @@ PHDRS
 
 SECTIONS
 {
-	PROVIDE(__stack = ORIGIN(ram) + LENGTH(ram) - 256);
+	PROVIDE(__stack = ORIGIN(ram) + LENGTH(ram));
 
 	.flash_begin : {
 		__flash_binary_start = .;
 	} > flash
 
 	.init : {
+		__logical_binary_start = .;
 		KEEP (*(.text.init.enter))
 		KEEP (*(.data.init.enter))
 
@@ -37,6 +39,7 @@ SECTIONS
 		__binary_info_header_end = .;
 		KEEP (*(.embedded_block))
 		__embedded_block_end = .;
+		KEEP (*(.reset))
 
 		KEEP (*(SORT_BY_NAME(.init) SORT_BY_NAME(.init.*)))
 	} >flash AT>flash :text
@@ -341,7 +344,10 @@ SECTIONS
 	.flash_end : {
 		KEEP(*(.embedded_end_block*))
 		PROVIDE(__flash_binary_end = .);
-	} > FLASH
+	} > flash =0xaa
+
+	ASSERT( __binary_info_header_end - __logical_binary_start <= 1024, "Binary info must be in first 1024 bytes of the binary")
+	ASSERT( __embedded_block_end - __logical_binary_start <= 4096, "Embedded block must be in first 4096 bytes of the binary")
 
 	/* Stabs debugging sections.  */
 	.stab          0 : { *(.stab) }

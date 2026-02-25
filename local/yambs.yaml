@@ -3,7 +3,7 @@ includes:
   - ../config/python/yambs/cflag_groups.yaml
 
 # RP2350_ARM_NS, RP2350_ARM_S, RP2350_RISCV
-uf2_family: RP2350_ARM_NS
+uf2_family: RP2350_ARM_S
 default_target: rp2350
 
 cflag_groups:
