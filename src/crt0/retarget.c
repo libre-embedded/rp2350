@@ -1,9 +1,3 @@
-/**
- * \file
- *
- * \brief Stubs for library hooks.
- */
-
 /* toolchain */
 #include <stdint.h>
 #include <stdio.h>
@@ -12,20 +6,6 @@
 extern "C"
 {
 #endif
-
-    void __attribute__((weak)) sys_semihost_write0(const char *string)
-    {
-        (void)string;
-    }
-
-    uintptr_t __attribute__((weak)) sys_semihost_read(int fd, void *buf,
-                                                      size_t count)
-    {
-        (void)fd;
-        (void)buf;
-        (void)count;
-        return 0;
-    }
 
     void __attribute__((weak)) _exit(int code)
     {

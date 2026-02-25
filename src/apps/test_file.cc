@@ -1,27 +1,20 @@
-/* toolchain */
-#include <iostream>
+#include "hal-rp2xxx/binary_info.h"
 
-/* internal */
-#include "example/sample.h"
-
-int test1(int a, int b)
-{
-    return a + b;
-}
+bi_decl(bi_program_name("test_file"));
+bi_decl(bi_program_description("Bring-up testing."));
 
 int main(void)
 {
-    std::cout << test1(1, 2) << std::endl;
-
-    Example::method1();
-    Example::method2();
-
     float a = 0.0f;
     for (int i = 0; i < 1000; i++)
     {
         a *= 2.0f;
         a /= 2.0f;
-        std::cout << a << std::endl;
+    }
+
+    while (1)
+    {
+        ;
     }
 
     return 0;
