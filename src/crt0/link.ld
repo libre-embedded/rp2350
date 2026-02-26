@@ -4,8 +4,8 @@ __ram = 0x20000000;
 __ram_size = 520k;
 __stack_size = 8k;
 
-/* _start */
-ENTRY(_entry_point)
+/* _entry_point */
+ENTRY(_start)
 
 MEMORY
 {
