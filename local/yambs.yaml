@@ -8,9 +8,6 @@ default_target: rp2350
 cflag_groups:
   rp2350: [-g, -ggdb]
 
-ldflag_groups:
-  rp2350: [-Tsrc/crt0/link.ld]
-
 common_cflags:
   # Same as yambs default.
   - -Wall

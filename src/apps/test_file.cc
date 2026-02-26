@@ -2,10 +2,6 @@
 #include "hal-rp2350/generated/structs/pads_bank0.h"
 #include "hal-rp2350/generated/structs/resets.h"
 #include "hal-rp2350/generated/structs/sio.h"
-#include "hal-rp2xxx/binary_info.h"
-
-bi_decl(bi_program_name("test_file"));
-bi_decl(bi_program_description("Bring-up testing."));
 
 int main(void)
 {

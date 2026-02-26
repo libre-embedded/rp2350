@@ -1,14 +1,7 @@
-#include "hal-rp2xxx/binary_info.h"
-
+#include <cstdint>
 namespace RP2350
 {
-
-extern "C"
-{
-    extern char __flash_binary_end;
-}
-bi_decl(bi_binary_end((intptr_t)&__flash_binary_end));
-bi_decl(bi_program_build_date_string(__DATE__));
-bi_decl(bi_program_url("https://libre-embedded.com"));
-
+__attribute__((
+    section(".init.after"))) static const uint32_t boilerplate[5] = {
+    0xffffded3, 0x11010142, 0x000001ff, 0x00000000, 0xab123579};
 } // namespace RP2350
