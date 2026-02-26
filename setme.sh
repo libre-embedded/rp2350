@@ -1,6 +1,6 @@
 #!/bin/bash
 
-TOOLCHAIN=arm-picolibc-eabi
+TOOLCHAIN=riscv32-picolibc-elf
 test $TOOLCHAIN
 
 TARGET=rp2350

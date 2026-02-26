@@ -35,6 +35,7 @@ SECTIONS
 		KEEP (*(.text.init.enter))
 		KEEP (*(.data.init.enter))
 
+		KEEP (*(.vectors))
 		KEEP (*(.binary_info_header))
 		__binary_info_header_end = .;
 		KEEP (*(.embedded_block))

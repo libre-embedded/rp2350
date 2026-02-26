@@ -57,7 +57,7 @@ jobs:
       - run: sudo apt-get install doxygen clang-format-19
       - run: mk download-toolchains
       - run: mk g
-      - run: echo "$(git rev-parse --show-toplevel)/toolchains/arm-picolibc-eabi/bin" >> "$GITHUB_PATH"
+      - run: echo "$(git rev-parse --show-toplevel)/toolchains/riscv32-picolibc-elf/bin" >> "$GITHUB_PATH"
       - run: ninja all format-check
       - run: mk docs
       - run: mk dist variant=rp2350

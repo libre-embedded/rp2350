@@ -10,7 +10,7 @@ run_openocd() {
 
 add_rp2350_args() {
 	OPENOCD_ARGS+=(-f interface/cmsis-dap.cfg)
-	OPENOCD_ARGS+=(-f target/rp2350.cfg)
+	OPENOCD_ARGS+=(-f target/rp2350-riscv.cfg)
 	OPENOCD_ARGS+=(-c "adapter speed 5000")
 }
 

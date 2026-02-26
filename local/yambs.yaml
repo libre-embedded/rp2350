@@ -2,8 +2,7 @@
 includes:
   - ../config/python/yambs/cflag_groups.yaml
 
-# RP2350_ARM_NS, RP2350_ARM_S, RP2350_RISCV
-uf2_family: RP2350_ARM_S
+uf2_family: RP2350_RISCV  # RP2350_ARM_S
 default_target: rp2350
 
 cflag_groups:
@@ -25,8 +24,8 @@ common_cflags:
 
 variants:
   rp2350:
-    prefix: "arm-picolibc-eabi-"
-    cflag_groups: [picolib, m33, armv8m]
+    prefix: "riscv32-picolibc-elf-"  # "arm-picolibc-eabi-"
+    cflag_groups: [picolib, hazard3]  # m33, armv8m
     ldflag_groups: [semihost]
     targets: [uf2s]
 
