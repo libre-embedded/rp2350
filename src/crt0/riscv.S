@@ -1,3 +1,5 @@
+// clang-format off
+
 .section .data
 
 .p2align 6
