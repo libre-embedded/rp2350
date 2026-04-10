@@ -18,6 +18,17 @@ static inline void enable_xosc(void)
     }
 }
 
+/*
+#include "hal-rp2350/generated/structs/timer.h"
+us_tick_t microseconds(void)
+{
+    auto *timer = SIO->CPUID ? TIMER1 : TIMER0;
+    auto lo = timer->TIMELR;
+    auto hi = timer->TIMEHR;
+    return ((us_tick_t)hi << 32u) | lo;
+}
+*/
+
 static inline void clock_init(void)
 {
     /* Disable peripheral clock. */
@@ -35,17 +46,23 @@ static inline void clock_init(void)
     }
 
     /* Start 1us timer tick. */
+    /*
     BOUNCE(TIMER0);
     BOUNCE(TIMER1);
     TICKS->clear_TIMER0_CTRL_ENABLE();
     TICKS->clear_TIMER1_CTRL_ENABLE();
+    */
     SIO->clear_MTIME_CTRL_EN();
     TICKS->clear_RISCV_CTRL_ENABLE();
+    /*
     TICKS->set_TIMER0_CYCLES(12);
     TICKS->set_TIMER1_CYCLES(12);
+    */
     TICKS->set_RISCV_CYCLES(12);
+    /*
     TICKS->set_TIMER0_CTRL_ENABLE();
     TICKS->set_TIMER1_CTRL_ENABLE();
+    */
     TICKS->set_RISCV_CTRL_ENABLE();
     SIO->set_MTIME_CTRL_EN();
 
@@ -109,6 +126,16 @@ static inline void clock_init(void)
     CLOCKS->set_CLK_ADC_CTRL_AUXSRC(
         CLOCKS_CLK_ADC_CTRL_AUXSRC::clksrc_pll_usb);
     CLOCKS->set_CLK_ADC_CTRL_ENABLE();
+
+    /*
+    CLOCKS->clear_CLK_GPOUT0_CTRL_ENABLE();
+    PADS_BANK0->clear_GPIO13_ISO();
+    IO_BANK0->set_GPIO13_CTRL_FUNCSEL(
+        IO_BANK0_GPIO13_CTRL_FUNCSEL::clocks_gpout_0);
+    CLOCKS->set_CLK_GPOUT0_DIV(0, 144);
+    CLOCKS->set_CLK_GPOUT0_CTRL_AUXSRC(CLOCKS_CLK_GPOUT0_CTRL_AUXSRC::clk_sys);
+    CLOCKS->set_CLK_GPOUT0_CTRL_ENABLE();
+    */
 }
 
 extern "C" void runtime_init_per_core_h3_irq_registers(void);

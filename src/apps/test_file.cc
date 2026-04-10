@@ -1,9 +1,8 @@
 #include "core1.h"
-#include "hal-rp2350/generated/structs/clocks.h"
+#include "crt0/rvcsr.h"
 #include "hal-rp2350/generated/structs/io_bank0.h"
 #include "hal-rp2350/generated/structs/pads_bank0.h"
 #include "hal-rp2350/generated/structs/sio.h"
-#include "hal-rp2350/generated/structs/timer.h"
 #include "hazard3.h"
 #include "platform.h"
 
@@ -12,17 +11,7 @@ namespace RP2350
 
 using us_tick_t = uint64_t;
 
-/*
-us_tick_t microseconds(void)
-{
-    auto *timer = SIO->CPUID ? TIMER1 : TIMER0;
-    auto lo = timer->TIMELR;
-    auto hi = timer->TIMEHR;
-    return ((us_tick_t)hi << 32u) | lo;
-}
-*/
-
-us_tick_t riscv_microseconds(void)
+us_tick_t inline riscv_microseconds(void)
 {
     uint32_t h0, l, h1;
     do
@@ -34,7 +23,7 @@ us_tick_t riscv_microseconds(void)
     return l | (us_tick_t)h1 << 32u;
 }
 
-inline void busy_wait_us(us_tick_t count)
+inline void sleep_us(us_tick_t count)
 {
     auto target = riscv_microseconds() + count;
 
@@ -53,7 +42,11 @@ inline void busy_wait_us(us_tick_t count)
         SIO->set_RISCV_SOFTIRQ_CORE0_SET();
     }
 
-    asm volatile("wfi");
+    /* Wait until timer interrupt is pending. */
+    do
+    {
+        asm volatile("wfi");
+    } while (!(riscv_read_csr(mip) & RVCSR_MIP_MTIP_BITS));
 
     /* Clear interrupt enable. */
     if (SIO->CPUID)
@@ -71,15 +64,15 @@ inline void busy_wait_us(us_tick_t count)
 inline void blink_loop(us_tick_t period)
 {
     /* Disable interrupt (dispatch). */
-    riscv_clear_csr(mstatus, 1u << 3u);
+    riscv_clear_csr(mstatus, RVCSR_MSTATUS_MIE_BITS);
 
     /* Enable timer interrupt signal. */
-    riscv_set_csr(mie, 1u << 7u);
+    riscv_set_csr(mie, RVCSR_MIP_MTIP_BITS);
 
     while (1)
     {
         SIO->GPIO_OUT_XOR = 1u << LED_PIN;
-        busy_wait_us(period);
+        sleep_us(period);
     }
 }
 
@@ -90,16 +83,6 @@ int main(void)
     using namespace RP2350;
 
     platform_init();
-
-    /*
-    CLOCKS->clear_CLK_GPOUT0_CTRL_ENABLE();
-    PADS_BANK0->clear_GPIO13_ISO();
-    IO_BANK0->set_GPIO13_CTRL_FUNCSEL(
-        IO_BANK0_GPIO13_CTRL_FUNCSEL::clocks_gpout_0);
-    CLOCKS->set_CLK_GPOUT0_DIV(0, 144);
-    CLOCKS->set_CLK_GPOUT0_CTRL_AUXSRC(CLOCKS_CLK_GPOUT0_CTRL_AUXSRC::clk_sys);
-    CLOCKS->set_CLK_GPOUT0_CTRL_ENABLE();
-    */
 
     /* Initialize board LED. */
     PADS_BANK0->clear_GPIO25_ISO();
