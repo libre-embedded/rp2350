@@ -33,8 +33,8 @@ dependencies:
   # - directory: ../coral
   - github: {repo: coral, owner: *owner}
     as_source: true
-  # - github: {repo: hal-rp2350, owner: *owner}
-  - directory: ../hal-rp2350
+  # - directory: ../hal-rp2350
+  - github: {repo: hal-rp2350, owner: *owner}
     as_source: true
   # - directory: ../hal-rp2xxx
   - github: {repo: hal-rp2xxx, owner: *owner}
