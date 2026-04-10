@@ -2,11 +2,11 @@
     =====================================
     generator=datazen
     version=3.2.4
-    hash=bc041e955474b62392a3691138a6a7b5
+    hash=a4498988b1dcc8a55afcaca70d10e1fb
     =====================================
 -->
 
-# rp2350 ([0.1.3](https://github.com/libre-embedded/rp2350/releases/tag/0.1.3))
+# rp2350 ([0.1.4](https://github.com/libre-embedded/rp2350/releases/tag/0.1.4))
 
 [![codecov](https://codecov.io/gh/libre-embedded/rp2350/branch/master/graph/badge.svg)](https://codecov.io/gh/libre-embedded/rp2350)
 ![Build Status](https://github.com/libre-embedded/rp2350/actions/workflows/yambs-project.yml/badge.svg)

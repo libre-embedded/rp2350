@@ -1,0 +1,83 @@
+#pragma once
+
+#include "crt0/rvcsr.h"
+#include "hal-rp2350/generated/structs/sio.h"
+#include "hazard3.h"
+
+namespace RP2350
+{
+
+template <uint8_t _core> struct Core;
+Core<0> &get_core0(void);
+Core<1> &get_core1(void);
+template <uint8_t core>
+Core<core> &get_core(void)
+    requires(core == 0)
+{
+    return get_core0();
+}
+template <uint8_t core>
+Core<core> &get_core(void)
+    requires(core == 1)
+{
+    return get_core1();
+}
+
+using us_tick_t = uint64_t;
+
+template <uint8_t _core> class Core
+{
+  public:
+    Core()
+    {
+    }
+
+    inline void sleep_us(us_tick_t count)
+        requires(_core == 0)
+    {
+        mtime_cmp(count);
+        SIO->set_RISCV_SOFTIRQ_CORE0_SET();
+        wait_for_timer_interrupt();
+        SIO->set_RISCV_SOFTIRQ_CORE0_CLR();
+    }
+
+    inline void sleep_us(us_tick_t count)
+        requires(_core == 1)
+    {
+        mtime_cmp(count);
+        SIO->set_RISCV_SOFTIRQ_CORE1_SET();
+        wait_for_timer_interrupt();
+        SIO->set_RISCV_SOFTIRQ_CORE1_CLR();
+    }
+
+    static inline us_tick_t microseconds(void)
+    {
+        uint32_t h0, l, h1;
+        do
+        {
+            h0 = SIO->MTIMEH;
+            l = SIO->MTIME;
+            h1 = SIO->MTIMEH;
+        } while (h0 != h1);
+        return l | (us_tick_t)h1 << 32u;
+    }
+
+  protected:
+    inline void wait_for_timer_interrupt(void)
+    {
+        do
+        {
+            asm volatile("wfi");
+        } while (!(riscv_read_csr(mip) & RVCSR_MIP_MTIP_BITS));
+    }
+
+    inline void mtime_cmp(us_tick_t count)
+    {
+        auto target = microseconds() + count;
+        SIO->MTIMECMP = 0xffffffff;
+        SIO->MTIMECMPH = target >> 32u;
+        SIO->MTIMECMP = target & 0xffffffff;
+    }
+};
+
+} // namespace RP2350
