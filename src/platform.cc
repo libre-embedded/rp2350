@@ -39,6 +39,7 @@ static inline void clock_init(void)
     BOUNCE(TIMER1);
     TICKS->clear_TIMER0_CTRL_ENABLE();
     TICKS->clear_TIMER1_CTRL_ENABLE();
+    SIO->clear_MTIME_CTRL_EN();
     TICKS->clear_RISCV_CTRL_ENABLE();
     TICKS->set_TIMER0_CYCLES(12);
     TICKS->set_TIMER1_CYCLES(12);
@@ -46,7 +47,7 @@ static inline void clock_init(void)
     TICKS->set_TIMER0_CTRL_ENABLE();
     TICKS->set_TIMER1_CTRL_ENABLE();
     TICKS->set_RISCV_CTRL_ENABLE();
-    // ticks (need to bounce timers _CYCLES)
+    SIO->set_MTIME_CTRL_EN();
 
     /* Ensure system clock is using reference clock. */
     CLOCKS->clear_CLK_SYS_CTRL_SRC();
@@ -117,7 +118,7 @@ void platform_init(void)
     /* Install stack protection? */
 
     /* Set interrupt vector register. */
-    riscv_set_csr(mtvec, __vectors + 1);
+    riscv_write_csr(mtvec, (uintptr_t)&__vectors + 1);
 
     runtime_init_per_core_h3_irq_registers();
 

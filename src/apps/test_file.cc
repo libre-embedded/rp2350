@@ -4,6 +4,7 @@
 #include "hal-rp2350/generated/structs/pads_bank0.h"
 #include "hal-rp2350/generated/structs/sio.h"
 #include "hal-rp2350/generated/structs/timer.h"
+#include "hazard3.h"
 #include "platform.h"
 
 namespace RP2350
@@ -11,21 +12,57 @@ namespace RP2350
 
 using us_tick_t = uint64_t;
 
+/*
 us_tick_t microseconds(void)
 {
-    // make this templated
     auto *timer = SIO->CPUID ? TIMER1 : TIMER0;
     auto lo = timer->TIMELR;
     auto hi = timer->TIMEHR;
     return ((us_tick_t)hi << 32u) | lo;
 }
+*/
+
+us_tick_t riscv_microseconds(void)
+{
+    uint32_t h0, l, h1;
+    do
+    {
+        h0 = SIO->MTIMEH;
+        l = SIO->MTIME;
+        h1 = SIO->MTIMEH;
+    } while (h0 != h1);
+    return l | (us_tick_t)h1 << 32u;
+}
 
 inline void busy_wait_us(us_tick_t count)
 {
-    auto target = microseconds() + count;
-    while (microseconds() < target)
+    auto target = riscv_microseconds() + count;
+
+    /* Set up compare. */
+    SIO->MTIMECMP = 0xffffffff;
+    SIO->MTIMECMPH = target >> 32u;
+    SIO->MTIMECMP = target & 0xffffffff;
+
+    /* Set interrupt enable. */
+    if (SIO->CPUID)
     {
-        ;
+        SIO->set_RISCV_SOFTIRQ_CORE1_SET();
+    }
+    else
+    {
+        SIO->set_RISCV_SOFTIRQ_CORE0_SET();
+    }
+
+    asm volatile("wfi");
+
+    /* Clear interrupt enable. */
+    if (SIO->CPUID)
+    {
+        SIO->set_RISCV_SOFTIRQ_CORE1_CLR();
+    }
+    else
+    {
+        SIO->set_RISCV_SOFTIRQ_CORE0_CLR();
     }
 }
 
@@ -33,6 +70,12 @@ inline void busy_wait_us(us_tick_t count)
 
 inline void blink_loop(us_tick_t period)
 {
+    /* Disable interrupt (dispatch). */
+    riscv_clear_csr(mstatus, 1u << 3u);
+
+    /* Enable timer interrupt signal. */
+    riscv_set_csr(mie, 1u << 7u);
+
     while (1)
     {
         SIO->GPIO_OUT_XOR = 1u << LED_PIN;
@@ -66,7 +109,7 @@ int main(void)
 
     // set up dma uart cobs
 
-    // see if we can get core1 running
+    /* Run cores. */
     launch_core1([]() { blink_loop(333333); });
     blink_loop(250000);
 

@@ -38,3 +38,39 @@
 #ifndef riscv_set_csr
 #define riscv_set_csr(csrname, data) _riscv_set_csr(csrname, data)
 #endif
+
+#ifndef _riscv_write_csr
+#define _riscv_write_csr(csrname, data)                                       \
+    __extension__({                                                           \
+        if (__builtin_constant_p(data) && !((data) & -32u))                   \
+        {                                                                     \
+            asm volatile("csrwi " #csrname ", %0" : : "i"(data));             \
+        }                                                                     \
+        else                                                                  \
+        {                                                                     \
+            asm volatile("csrw " #csrname ", %0" : : "r"(data));              \
+        }                                                                     \
+    })
+#endif
+
+#ifndef riscv_write_csr
+#define riscv_write_csr(csrname, data) _riscv_write_csr(csrname, data)
+#endif
+
+#ifndef _riscv_clear_csr
+#define _riscv_clear_csr(csrname, data)                                       \
+    __extension__({                                                           \
+        if (__builtin_constant_p(data) && !((data) & -32u))                   \
+        {                                                                     \
+            asm volatile("csrci " #csrname ", %0" : : "i"(data));             \
+        }                                                                     \
+        else                                                                  \
+        {                                                                     \
+            asm volatile("csrc " #csrname ", %0" : : "r"(data));              \
+        }                                                                     \
+    })
+#endif
+
+#ifndef riscv_clear_csr
+#define riscv_clear_csr(csrname, data) _riscv_clear_csr(csrname, data)
+#endif
