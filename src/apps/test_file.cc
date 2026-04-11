@@ -14,12 +14,6 @@ namespace RP2350
 
 template <uint8_t _core> inline void blink_loop(us_tick_t period)
 {
-    /* Disable interrupt (dispatch). */
-    riscv_clear_csr(mstatus, RVCSR_MSTATUS_MIE_BITS);
-
-    /* Enable timer interrupt signal. */
-    riscv_set_csr(mie, RVCSR_MIP_MTIP_BITS);
-
     auto &core = get_core<_core>();
     while (1)
     {

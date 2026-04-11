@@ -133,7 +133,6 @@ check_irq_before_exit:
     addi sp, sp, 80
     mret
 
-
 // Default software vector table for system interrupts, routed through
 // mip.meip. Note this is assumed in e.g. hardware_irq to begin exactly 0x34
 // words after the hardware vector table indicated by mtvec (defined above).

@@ -65,6 +65,10 @@ template <uint8_t _core> class Core
   protected:
     inline void wait_for_timer_interrupt(void)
     {
+        /* Enable interrupt signal (cleared by handler). */
+        riscv_set_csr(mie, RVCSR_MIE_MTIE_BITS);
+
+        /* Wait for timer-interrupt-pending bit. */
         do
         {
             asm volatile("wfi");
