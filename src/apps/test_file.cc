@@ -1,8 +1,8 @@
 #include "Core.h"
 #include "core1.h"
 #include "crt0/rvcsr.h"
-#include "hal-rp2350/generated/structs/io_bank0.h"
-#include "hal-rp2350/generated/structs/pads_bank0.h"
+#include "hal-rp2350/generated/structs/io_bank.h"
+#include "hal-rp2350/generated/structs/pads_bank.h"
 #include "hal-rp2350/generated/structs/sio.h"
 #include "hazard3.h"
 #include "platform.h"
@@ -31,10 +31,10 @@ int main(void)
     platform_init();
 
     /* Initialize board LED. */
-    PADS_BANK0->clear_GPIO25_ISO();
-    IO_BANK0->set_GPIO25_CTRL_FUNCSEL(
-        IO_BANK0_GPIO25_CTRL_FUNCSEL::siob_proc_25);
+    IO_BANK->set_GPIO25_CTRL_FUNCSEL(
+        IO_BANK_GPIO25_CTRL_FUNCSEL::siob_proc_25);
     SIO->GPIO_OE_SET = 1u << LED_PIN;
+    PADS_BANK->clear_GPIO_ISO(LED_PIN);
 
     // set up dma uart cobs
 

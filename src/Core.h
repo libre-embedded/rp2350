@@ -27,7 +27,11 @@ using us_tick_t = uint64_t;
 
 template <uint8_t _core> class Core
 {
+    static_assert(_core < 2);
+
   public:
+    static constexpr auto core = _core;
+
     Core()
     {
     }
