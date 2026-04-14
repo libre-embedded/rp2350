@@ -1,5 +1,7 @@
 #pragma once
 
+#include "CobsSio.h"
+#include "CobsUart.h"
 #include "crt0/rvcsr.h"
 #include "hal-rp2350/generated/structs/sio.h"
 #include "hazard3.h"
@@ -32,6 +34,9 @@ template <uint8_t _core> class Core
   public:
     static constexpr auto core = _core;
 
+    using Uart = CobsUart<_core>;
+    using Sio = CobsSio<Uart::TxBuffer::Depth>;
+
     Core()
     {
     }
@@ -40,18 +45,14 @@ template <uint8_t _core> class Core
         requires(_core == 0)
     {
         mtime_cmp(count);
-        SIO->set_RISCV_SOFTIRQ_CORE0_SET();
         wait_for_timer_interrupt();
-        SIO->set_RISCV_SOFTIRQ_CORE0_CLR();
     }
 
     inline void sleep_us(us_tick_t count)
         requires(_core == 1)
     {
         mtime_cmp(count);
-        SIO->set_RISCV_SOFTIRQ_CORE1_SET();
         wait_for_timer_interrupt();
-        SIO->set_RISCV_SOFTIRQ_CORE1_CLR();
     }
 
     static inline us_tick_t microseconds(void)
@@ -65,6 +66,15 @@ template <uint8_t _core> class Core
         } while (h0 != h1);
         return l | (us_tick_t)h1 << 32u;
     }
+
+    inline void initialize(void)
+    {
+        uart.initialize();
+        peer.initialize();
+    }
+
+    Uart uart;
+    Sio peer;
 
   protected:
     inline void wait_for_timer_interrupt(void)

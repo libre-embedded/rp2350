@@ -15,10 +15,21 @@ namespace RP2350
 template <uint8_t _core> inline void blink_loop(us_tick_t period)
 {
     auto &core = get_core<_core>();
+
+    core.initialize();
+
     while (1)
     {
         SIO->GPIO_OUT_XOR = 1u << LED_PIN;
         core.sleep_us(period);
+
+        // add uart poll
+        core.peer.poll();
+
+        // external irq testing
+        if (!_core)
+        {
+        }
     }
 }
 

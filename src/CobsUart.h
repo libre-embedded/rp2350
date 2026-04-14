@@ -19,8 +19,8 @@ struct CobsUart : public Coral::LogInterface<CobsUart<_core>>
 
     using TxDma = DmaChannel<dma_channel_offset, _core>;
     using RxDma = DmaChannel<dma_channel_offset + 1, _core>;
-    using TxBuffer = TxDma::template Buffer<>;
-    using RxBuffer = RxDma::template Buffer<>;
+    using TxBuffer = TxDma::template TxBuffer<>;
+    using RxBuffer = RxDma::template RxBuffer<>;
     using LogBuffer = Coral::CircularBuffer<TxBuffer::Depth, char>;
 
     using Decoder = Coral::Cobs::MessageDecoder<RxBuffer::Depth, char>;
@@ -43,7 +43,7 @@ struct CobsUart : public Coral::LogInterface<CobsUart<_core>>
         auto *stat = TxDma::tx_status();
         if (*stat & TxDma::mask)
         {
-            tx.pop_n(nullptr, TxDma::debug()->DBG_TCR);
+            tx.pop_n(nullptr, TxDma::debug()->TCR);
             *stat |= TxDma::mask;
             poll_tx_raw();
         }
@@ -51,7 +51,7 @@ struct CobsUart : public Coral::LogInterface<CobsUart<_core>>
         *stat = RxDma::rx_status();
         if (*stat & RxDma::mask)
         {
-            rx.push_n(nullptr, 1, true);
+            rx.push_n(nullptr, RxDma::debug()->TCR, true);
             rx_pending = false;
             *stat |= RxDma::mask;
             poll_rx_raw();
@@ -190,8 +190,8 @@ struct CobsUart : public Coral::LogInterface<CobsUart<_core>>
         TxDma::configure_uart_tx(tx);
         RxDma::configure_uart_rx(rx);
 
-        TxDma::enable_interrupt();
-        RxDma::enable_interrupt();
+        // TxDma::enable_tx_interrupt();
+        // RxDma::enable_rx_interrupt();
     }
 
     inline void blocking_write(const char *data, std::size_t len)
