@@ -12,15 +12,42 @@ namespace RP2350
 
 #define LED_PIN 25u
 
+void woo0(void)
+{
+}
+
+void woo1(void)
+{
+}
+
 template <uint8_t _core> inline void blink_loop(us_tick_t period)
 {
     auto &core = get_core<_core>();
 
     core.initialize();
 
+    auto &inst = Interrupts::singleton();
+    if (!_core)
+    {
+        inst.set_handler(
+            []() {
+                Interrupts::set_isr_force(Interrupts::IRQ::SPARE_0, false);
+                Interrupts::set_isr_force(Interrupts::IRQ::SPARE_1, true);
+                woo0();
+            },
+            Interrupts::IRQ::SPARE_0);
+        inst.set_handler(
+            []() {
+                Interrupts::set_isr_force(Interrupts::IRQ::SPARE_1, false);
+                woo1();
+            },
+            Interrupts::IRQ::SPARE_1);
+    }
+
     while (1)
     {
         SIO->GPIO_OUT_XOR = 1u << LED_PIN;
+
         core.sleep_us(period);
 
         // add uart poll
@@ -29,6 +56,8 @@ template <uint8_t _core> inline void blink_loop(us_tick_t period)
         // external irq testing
         if (!_core)
         {
+            Interrupts::set_isr_force(Interrupts::IRQ::SPARE_0, true);
+            core.uart.log("test\n");
         }
     }
 }

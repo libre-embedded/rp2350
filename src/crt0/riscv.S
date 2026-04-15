@@ -83,7 +83,10 @@ dispatch_irq:
      */
     csrsi mstatus, 0x8
 
-    j isr_riscv_machine_external_irq_c
+    lui a1, %hi(__soft_vector_table)
+    add a1, a1, a0
+    lw a1, %lo(__soft_vector_table)(a1)
+    jalr ra, a1
 
     /* Disable IRQs on returning so we can sample the next IRQ */
     csrci mstatus, 0x8
@@ -292,3 +295,10 @@ __halt_on_unhandled_exception:
 __nested_exception:
 1:
     j 1b
+
+/* Array of function pointers for interrupt handlers */
+.section ".bss"
+.p2align 2
+.global __soft_vector_table
+__soft_vector_table:
+.space 52 * 4

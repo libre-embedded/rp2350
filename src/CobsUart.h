@@ -1,6 +1,7 @@
 #pragma once
 
 #include "DmaChannel.h"
+#include "Interrupts.h"
 #include "coral/buffer/cobs/Decoder.h"
 #include "coral/buffer/cobs/Encoder.h"
 #include "coral/logging/LogInterface.h"
@@ -33,12 +34,11 @@ struct CobsUart : public Coral::LogInterface<CobsUart<_core>>
     volatile bool rx_pending;
 
     static inline volatile uint32_t *dma_status(void)
-        requires(_core == 0)
     {
         return &DMA->INT[_core].S;
     }
 
-    inline void poll_interrupt(void)
+    inline void poll_tx_interrupt(void)
     {
         auto *stat = TxDma::tx_status();
         if (*stat & TxDma::mask)
@@ -47,8 +47,11 @@ struct CobsUart : public Coral::LogInterface<CobsUart<_core>>
             *stat |= TxDma::mask;
             poll_tx_raw();
         }
+    }
 
-        *stat = RxDma::rx_status();
+    inline void poll_rx_interrupt(void)
+    {
+        auto *stat = RxDma::rx_status();
         if (*stat & RxDma::mask)
         {
             rx.push_n(nullptr, RxDma::debug()->TCR, true);
@@ -138,7 +141,7 @@ struct CobsUart : public Coral::LogInterface<CobsUart<_core>>
         log_buffer.template write<default_endian>('|');
         log_buffer.template write<default_endian>(' ');
 
-        // auto &interrupts = Interrupts::singleton();
+        auto &interrupts = Interrupts::singleton();
 
         if (_core)
         {
@@ -148,10 +151,8 @@ struct CobsUart : public Coral::LogInterface<CobsUart<_core>>
             IO_BANK->set_GPIO5_CTRL_FUNCSEL(
                 IO_BANK_GPIO5_CTRL_FUNCSEL::uart1_rx);
             PADS_BANK->clear_GPIO_ISO(5);
-            /*
-            interrupts.set_handler([]() { uart_isr(RP2XXX::UART0_2350); },
-                                   Interrupts::IRQ::UART0);
-                                   */
+            interrupts.set_handler([]() { uart_isr(RP2XXX::UART1_2350); },
+                                   Interrupts::IRQ::UART1);
         }
         else
         {
@@ -161,23 +162,20 @@ struct CobsUart : public Coral::LogInterface<CobsUart<_core>>
             IO_BANK->set_GPIO1_CTRL_FUNCSEL(
                 IO_BANK_GPIO1_CTRL_FUNCSEL::uart0_rx);
             PADS_BANK->clear_GPIO_ISO(1);
-            /*
-            interrupts.set_handler([]() { uart_isr(RP2XXX::UART1_2350); },
-                                   Interrupts::IRQ::UART1);
-                                   */
+            interrupts.set_handler([]() { uart_isr(RP2XXX::UART0_2350); },
+                                   Interrupts::IRQ::UART0);
         }
 
-        /*
-        interrupts.set_handler([this]() { poll_interrupt(); },
-                               _core ? Interrupts::IRQ::DMA1
-                                     : Interrupts::IRQ::DMA0);
-                                     */
+        /* DMA handlers. */
+        interrupts.set_handler([this]() { poll_tx_interrupt(); },
+                               _core ? Interrupts::IRQ::DMA_1
+                                     : Interrupts::IRQ::DMA_0);
+        interrupts.set_handler([this]() { poll_rx_interrupt(); },
+                               _core ? Interrupts::IRQ::DMA_3
+                                     : Interrupts::IRQ::DMA_2);
 
-        // configure baud
         auto *instance = _core ? RP2XXX::UART1_2350 : RP2XXX::UART0_2350;
-
-        // need to re-calc for 144 Mhz
-        instance->set_UARTIBRD(4); // 2 - 4mbaud
+        instance->set_UARTIBRD(3); // 3mbaud?
         instance->set_UARTFBRD(0);
 
         instance->set_UARTLCR_H(false, false, false, false, true, 3, false);
@@ -190,8 +188,8 @@ struct CobsUart : public Coral::LogInterface<CobsUart<_core>>
         TxDma::configure_uart_tx(tx);
         RxDma::configure_uart_rx(rx);
 
-        // TxDma::enable_tx_interrupt();
-        // RxDma::enable_rx_interrupt();
+        TxDma::enable_tx_interrupt();
+        RxDma::enable_rx_interrupt();
     }
 
     inline void blocking_write(const char *data, std::size_t len)

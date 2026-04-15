@@ -26,19 +26,3 @@ extern "C" void isr_riscv_machine_soft_irq(void)
         ;
     }
 }
-
-/*
- * note: preemption enabled
- */
-extern "C" void isr_riscv_machine_external_irq_c(uint32_t meinext)
-{
-    (void)meinext;
-    // meinext >>= 2u;
-
-    // wip
-    asm volatile("ebreak");
-    while (1)
-    {
-        ;
-    }
-}
