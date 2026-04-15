@@ -1,4 +1,7 @@
+#include "platform.h"
 #include "hal-rp2350/generated/structs/clocks.h"
+#include "hal-rp2350/generated/structs/io_bank.h"
+#include "hal-rp2350/generated/structs/pads_bank.h"
 #include "hal-rp2350/generated/structs/pll_sys.h"
 #include "hal-rp2350/generated/structs/sio.h"
 #include "hal-rp2350/generated/structs/ticks.h"
@@ -169,6 +172,12 @@ void platform_init(void)
     {
         SIO->SPINLOCKS[i] = 1;
     }
+
+    /* Initialize board LED. */
+    IO_BANK->set_GPIO25_CTRL_FUNCSEL(
+        IO_BANK_GPIO25_CTRL_FUNCSEL::siob_proc_25);
+    SIO->GPIO_OE_SET = 1u << LED_PIN;
+    PADS_BANK->clear_GPIO_ISO(LED_PIN);
 }
 
 /* Minimum-required image metadata. */
