@@ -11,21 +11,25 @@ namespace RP2350
 /* 12.6.1 */
 static constexpr uint8_t num_dma_channels = 16;
 
-template <uint8_t _index, uint8_t _core> struct DmaChannel
+template <uint8_t _index, uint8_t _core, uint8_t default_dma_depth = 8>
+struct DmaChannel
 {
-    static_assert(_index < num_dma_channels);
+    /* Split DMA channel ownership by core. */
+    static_assert(_index < (num_dma_channels / 2));
+    static constexpr auto index =
+        _core ? _index + (num_dma_channels / 2) : _index;
 
-    static constexpr uint32_t mask = 1u << _index;
-    static constexpr uint8_t index = _index;
+    static_assert(index < num_dma_channels);
+    static constexpr uint32_t mask = 1u << index;
 
     static inline volatile dma_control *control(void)
     {
-        return &DMA->CONTROL[_index];
+        return &DMA->CONTROL[index];
     }
 
     static inline volatile dma_debug *debug(void)
     {
-        return &DMA->DEBUG[_index];
+        return &DMA->DEBUG[index];
     }
 
     static inline void enable_tx_interrupt(void)
@@ -77,7 +81,6 @@ template <uint8_t _index, uint8_t _core> struct DmaChannel
     };
 
     /* Data buffers. */
-    static constexpr uint8_t default_dma_depth = 8;
     template <uint8_t num_bits = default_dma_depth>
     using TxBuffer =
         Coral::PcBuffer<1u << num_bits, char, 1u << num_bits, TxLock>;
@@ -92,7 +95,7 @@ template <uint8_t _index, uint8_t _core> struct DmaChannel
 
         /* Set control-register parameters. */
         ctl->set_AL1_CTRL(
-            true /* EN */, true /* HIGH_PRIORITY */, DMA_DATA_SIZE::BYTE,
+            true /* EN */, false /* HIGH_PRIORITY */, DMA_DATA_SIZE::BYTE,
             true /* INCR_READ */, false /* INCR_READ_REV */,
             false /* INCR_WRITE */, false /* INCR_WRITE_REV */,
             num_bits /* RING_SIZE */, false /* RING_SEL */,
@@ -119,7 +122,7 @@ template <uint8_t _index, uint8_t _core> struct DmaChannel
             true /* INCR_WRITE */, false /* INCR_WRITE_REV */,
             num_bits /* RING_SIZE */, true /* RING_SEL */,
             index /* CHAIN_TO */,
-            _core ? DMA_TREQ_SEL::UART1_TX : DMA_TREQ_SEL::UART0_TX,
+            _core ? DMA_TREQ_SEL::UART1_RX : DMA_TREQ_SEL::UART0_RX,
             false /* IRQ_QUIET */, false /* BSWAP */, false /* SNIFF_EN */,
             false /* WRITE_ERROR */, false /* READ_ERROR */);
 

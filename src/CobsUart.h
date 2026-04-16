@@ -12,14 +12,11 @@
 namespace RP2350
 {
 
-template <uint8_t _core>
+template <uint8_t _core, uint8_t dma_offset = 0>
 struct CobsUart : public Coral::LogInterface<CobsUart<_core>>
 {
-    static constexpr uint8_t dma_channel_offset =
-        (num_dma_channels / 2) * _core;
-
-    using TxDma = DmaChannel<dma_channel_offset, _core>;
-    using RxDma = DmaChannel<dma_channel_offset + 1, _core>;
+    using TxDma = DmaChannel<dma_offset, _core>;
+    using RxDma = DmaChannel<dma_offset + 1, _core>;
     using TxBuffer = TxDma::template TxBuffer<>;
     using RxBuffer = RxDma::template RxBuffer<>;
     using LogBuffer = Coral::CircularBuffer<TxBuffer::Depth, char>;
@@ -66,8 +63,9 @@ struct CobsUart : public Coral::LogInterface<CobsUart<_core>>
         auto *ctl = RxDma::control();
         if (!rx_pending and !rx.full() and !ctl->get_CTRL_TRIG_BUSY())
         {
-            ctl->AL1_TRANS_COUNT_TRIG = 1;
             rx_pending = true;
+            ctl->AL1_TRANS_COUNT_TRIG =
+                instance()->get_UARTRIS_RXRIS() ? 16 : 1;
         }
     }
 
@@ -115,20 +113,40 @@ struct CobsUart : public Coral::LogInterface<CobsUart<_core>>
         decoder.dispatch(rx);
     }
 
-    static inline void uart_isr(volatile RP2XXX::uart *instance)
+    static inline volatile RP2XXX::uart *instance(void)
+        requires(_core == 0)
     {
+        return RP2XXX::UART0_2350;
+    }
+    static inline volatile RP2XXX::uart *instance(void)
+        requires(_core == 1)
+    {
+        return RP2XXX::UART1_2350;
+    }
+
+    static inline void uart_isr(void)
+    {
+        auto *inst = instance();
+        bool FE, PE, BE, OE;
+        inst->get_UARTRSR(FE, PE, BE, OE);
+        /* could track/count errors encountered here */
+        inst->set_UARTRSR(FE, PE, BE, OE);
+
+        /* Empty fifo. */
         uint8_t data;
-        while (!instance->get_UARTFR_RXFE())
+        while (!inst->get_UARTFR_RXFE())
         {
-            data = instance->get_UARTDR_DATA();
+            data = inst->get_UARTDR_DATA();
         }
         (void)data;
-        instance->UARTICR = instance->UARTMIS;
+
+        /* Clear interrupts. */
+        inst->UARTICR = inst->UARTMIS;
     }
 
     static constexpr std::size_t prefix_length = sizeof(struct_id_t) + 3;
 
-    inline void initialize(void)
+    inline void initialize(bool default_io = true)
     {
         tx.clear();
         rx.clear();
@@ -141,53 +159,66 @@ struct CobsUart : public Coral::LogInterface<CobsUart<_core>>
         log_buffer.template write<default_endian>('|');
         log_buffer.template write<default_endian>(' ');
 
-        auto &interrupts = Interrupts::singleton();
-
         if (_core)
         {
-            IO_BANK->set_GPIO4_CTRL_FUNCSEL(
-                IO_BANK_GPIO4_CTRL_FUNCSEL::uart1_tx);
-            PADS_BANK->clear_GPIO_ISO(4);
-            IO_BANK->set_GPIO5_CTRL_FUNCSEL(
-                IO_BANK_GPIO5_CTRL_FUNCSEL::uart1_rx);
-            PADS_BANK->clear_GPIO_ISO(5);
-            interrupts.set_handler([]() { uart_isr(RP2XXX::UART1_2350); },
-                                   Interrupts::IRQ::UART1);
+            if (default_io)
+            {
+                /* uart1 tx-4, rx=5 */
+                IO_BANK->set_GPIO4_CTRL_FUNCSEL(
+                    IO_BANK_GPIO4_CTRL_FUNCSEL::uart1_tx);
+                PADS_BANK->clear_GPIO_ISO(4);
+                IO_BANK->set_GPIO5_CTRL_FUNCSEL(
+                    IO_BANK_GPIO5_CTRL_FUNCSEL::uart1_rx);
+                PADS_BANK->set_GPIO_IE(5);
+                PADS_BANK->clear_GPIO_ISO(5);
+            }
         }
         else
         {
-            IO_BANK->set_GPIO0_CTRL_FUNCSEL(
-                IO_BANK_GPIO0_CTRL_FUNCSEL::uart0_tx);
-            PADS_BANK->clear_GPIO_ISO(0);
-            IO_BANK->set_GPIO1_CTRL_FUNCSEL(
-                IO_BANK_GPIO1_CTRL_FUNCSEL::uart0_rx);
-            PADS_BANK->clear_GPIO_ISO(1);
-            interrupts.set_handler([]() { uart_isr(RP2XXX::UART0_2350); },
-                                   Interrupts::IRQ::UART0);
+            /* uart0 tx=0, rx=1 */
+            if (default_io)
+            {
+                IO_BANK->set_GPIO0_CTRL_FUNCSEL(
+                    IO_BANK_GPIO0_CTRL_FUNCSEL::uart0_tx);
+                PADS_BANK->clear_GPIO_ISO(0);
+                IO_BANK->set_GPIO1_CTRL_FUNCSEL(
+                    IO_BANK_GPIO1_CTRL_FUNCSEL::uart0_rx);
+                PADS_BANK->set_GPIO_IE(1);
+                PADS_BANK->clear_GPIO_ISO(1);
+            }
         }
+
+        auto &interrupts = Interrupts::singleton();
+
+        /* UART error handlers. */
+        interrupts.set_handler([]() { uart_isr(); },
+                               _core ? Interrupts::IRQ::UART1
+                                     : Interrupts::IRQ::UART0);
 
         /* DMA handlers. */
         interrupts.set_handler([this]() { poll_tx_interrupt(); },
                                _core ? Interrupts::IRQ::DMA_1
                                      : Interrupts::IRQ::DMA_0);
-        interrupts.set_handler([this]() { poll_rx_interrupt(); },
-                               _core ? Interrupts::IRQ::DMA_3
-                                     : Interrupts::IRQ::DMA_2);
+        interrupts.set_handler(
+            [this]() { poll_rx_interrupt(); },
+            _core ? Interrupts::IRQ::DMA_3 : Interrupts::IRQ::DMA_2, 1);
 
-        auto *instance = _core ? RP2XXX::UART1_2350 : RP2XXX::UART0_2350;
-        instance->set_UARTIBRD(3); // 3mbaud?
-        instance->set_UARTFBRD(0);
+        /* Configure UART peripheral registers. */
+        auto *inst = instance();
+        inst->set_UARTIBRD(3); // 3mbaud (144 / 16 = 9, 9/x)
+        inst->set_UARTFBRD(0);
 
-        instance->set_UARTLCR_H(false, false, false, false, true, 3, false);
-        instance->set_UARTCR(true, false, false, false, true, true, false,
-                             false, false, false, false, false);
-        instance->set_UARTDMACR(true, true, true);
-        instance->set_UARTIMSC(false, false, false, false, false, false, false,
-                               true, true, true, true);
+        inst->set_UARTLCR_H(false, false, false, false, true, 3, false);
+        inst->set_UARTCR(true, false, false, false, true, true, false, false,
+                         false, false, false, false);
+        inst->set_UARTDMACR(true, true, true);
+        inst->set_UARTIMSC(false, false, false, false, false, false, false,
+                           true, true, true, true);
+        inst->set_UARTIFLS(2, 2);
 
+        /* Configure DMA and enable interrupts. */
         TxDma::configure_uart_tx(tx);
         RxDma::configure_uart_rx(rx);
-
         TxDma::enable_tx_interrupt();
         RxDma::enable_rx_interrupt();
     }

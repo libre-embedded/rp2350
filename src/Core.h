@@ -52,14 +52,15 @@ template <uint8_t _core> class Core
             auto &core = get_core<_core>();
             core.initialize();
 
+            auto &log = core.logger();
+
             /* App initialization. */
             // constructor-based microsecond measurer
             auto tick = microseconds();
             static_cast<T *>(this)->initialize(tick, core);
             auto delta = microseconds() - tick;
-            core.uart.log("initialization: %lu.%06lus",
-                          (uint32_t)(delta / 1000000),
-                          (uint32_t)(delta % 1000000));
+            log.log("initialization: %lu.%06lus", (uint32_t)(delta / 1000000),
+                    (uint32_t)(delta % 1000000));
 
             /* App loop. */
             while (true)
@@ -145,24 +146,27 @@ template <uint8_t _core> class Core
         };
 
         processor.handler = [this](const char **words, std::size_t count) {
+            auto &log = logger();
             if (!strcmp(words[0], "reset"))
             {
-                uart.log("Handling 'reset'.");
+                log.log("Handling 'reset'.");
+                // todo - also flush sio
                 uart.flush_tx();
                 // reset(false);
             }
             else if (!strcmp(words[0], "bootloader"))
             {
-                uart.log("Handling 'bootloader'.");
+                log.log("Handling 'bootloader'.");
+                // todo - also flush sio
                 uart.flush_tx();
                 // reset(true);
             }
             else
             {
-                uart.log("%u words", count);
+                log.log("%u words", count);
                 for (std::size_t i = 0; i < count; i++)
                 {
-                    uart.log("[%u]%s", i, words[i]);
+                    log.log("[%u]%s", i, words[i]);
                 }
             }
         };
@@ -177,6 +181,17 @@ template <uint8_t _core> class Core
     /* telemetry */
     Coral::MessageBuffer<Uart::TxBuffer::Depth, 1> tx_data_buffer;
     byte_array<Uart::TxBuffer::Depth> tx_data_raw;
+
+    inline Coral::LogInterface<Uart> &logger(void)
+        requires(core == 0)
+    {
+        return uart;
+    }
+    inline Coral::LogInterface<Sio> &logger(void)
+        requires(core == 1)
+    {
+        return peer;
+    }
 
   protected:
     inline void wait_for_timer_interrupt(void)

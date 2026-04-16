@@ -9,14 +9,6 @@
 namespace RP2350
 {
 
-void woo0(void)
-{
-}
-
-void woo1(void)
-{
-}
-
 template <uint32_t millis, uint8_t _core>
 class ToggleApp : public Core<_core>::App<ToggleApp<millis, _core>>
 {
@@ -41,13 +33,11 @@ class ToggleApp : public Core<_core>::App<ToggleApp<millis, _core>>
                 []() {
                     Interrupts::set_isr_force(Interrupts::IRQ::SPARE_0, false);
                     Interrupts::set_isr_force(Interrupts::IRQ::SPARE_1, true);
-                    woo0();
                 },
                 Interrupts::IRQ::SPARE_0);
             inst.set_handler(
                 []() {
                     Interrupts::set_isr_force(Interrupts::IRQ::SPARE_1, false);
-                    woo1();
                 },
                 Interrupts::IRQ::SPARE_1);
         }
@@ -57,19 +47,15 @@ class ToggleApp : public Core<_core>::App<ToggleApp<millis, _core>>
     {
         SIO->GPIO_OUT_XOR = 1u << LED_PIN;
 
-        core.sleep_us(millis * 1000);
-
         if (!_core)
         {
             Interrupts::set_isr_force(Interrupts::IRQ::SPARE_0, true);
-            core.uart.log("%lu.%06lus", (uint32_t)(tick / 1000000),
-                          (uint32_t)(tick % 1000000));
         }
-        else
-        {
-            core.peer.log("%lu.%06lus", (uint32_t)(tick / 1000000),
+
+        core.logger().log("%lu.%06lus", (uint32_t)(tick / 1000000),
                           (uint32_t)(tick % 1000000));
-        }
+
+        core.sleep_us(millis * 1000);
     }
 };
 

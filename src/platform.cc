@@ -143,7 +143,7 @@ static inline void clock_init(void)
 
 extern "C" void runtime_init_per_core_h3_irq_registers(void);
 extern "C" uint32_t __vectors;
-void platform_init(void)
+void platform_init(bool default_io)
 {
     /* Install stack protection? */
 
@@ -173,11 +173,15 @@ void platform_init(void)
         SIO->SPINLOCKS[i] = 1;
     }
 
-    /* Initialize board LED. */
-    IO_BANK->set_GPIO25_CTRL_FUNCSEL(
-        IO_BANK_GPIO25_CTRL_FUNCSEL::siob_proc_25);
-    SIO->GPIO_OE_SET = 1u << LED_PIN;
-    PADS_BANK->clear_GPIO_ISO(LED_PIN);
+    if (default_io)
+    {
+        /* Initialize board LED. */
+        IO_BANK->set_GPIO25_CTRL_FUNCSEL(
+            IO_BANK_GPIO25_CTRL_FUNCSEL::siob_proc_25);
+        static_assert(LED_PIN == 25);
+        SIO->GPIO_OE_SET = 1u << LED_PIN;
+        PADS_BANK->clear_GPIO_ISO(LED_PIN);
+    }
 }
 
 /* Minimum-required image metadata. */

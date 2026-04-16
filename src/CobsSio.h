@@ -19,10 +19,17 @@ struct CobsSio : public Coral::LogInterface<CobsSio<depth>>
     inline void poll_tx(void)
     {
         uint8_t data;
+        uint32_t written = 0;
         while (!tx.empty() and SIO->get_FIFO_ST_RDY())
         {
             tx.pop(data);
             SIO->FIFO_WR = data;
+            written++;
+        }
+
+        if (written)
+        {
+            // signal interrupt to peer
         }
     }
 
@@ -50,6 +57,8 @@ struct CobsSio : public Coral::LogInterface<CobsSio<depth>>
         log_buffer.template write<default_endian, uint8_t>(48 + SIO->CPUID);
         log_buffer.template write<default_endian>('|');
         log_buffer.template write<default_endian>(' ');
+
+        // register interrupt handling
     }
 
     static constexpr std::size_t prefix_length = sizeof(struct_id_t) + 3;
