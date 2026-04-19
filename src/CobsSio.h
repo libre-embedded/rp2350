@@ -1,5 +1,6 @@
 #pragma once
 
+#include "Interrupts.h"
 #include "coral/buffer/PcBuffer.h"
 #include "coral/buffer/cobs/Decoder.h"
 #include "coral/buffer/cobs/Encoder.h"
@@ -31,8 +32,7 @@ struct CobsSio : public Coral::LogInterface<CobsSio<_core, depth>>
 
         if (written)
         {
-            // wait until handler registered
-            // interrupt_peer();
+            interrupt_peer();
         }
     }
 
@@ -88,12 +88,14 @@ struct CobsSio : public Coral::LogInterface<CobsSio<_core, depth>>
 
     inline void poll(void)
     {
+        poll_tx();
+
+        /* Only rx buffer used in interrupt context. */
         {
             SwInterruptLock lock;
-            poll_tx();
             poll_rx();
+            decoder.dispatch(rx);
         }
-        decoder.dispatch(rx);
     }
 
     inline void initialize(void)
@@ -108,8 +110,11 @@ struct CobsSio : public Coral::LogInterface<CobsSio<_core, depth>>
         log_buffer.template write<default_endian>('|');
         log_buffer.template write<default_endian>(' ');
 
-        // register interrupt handler (does rx only)
-
+        /* Set up interrupt-driven communication. */
+        Interrupts::singleton().set_core_sw_handler([this]() {
+            poll_rx();
+            clear_interrupt();
+        });
         enable_sw_interrupt();
     }
 

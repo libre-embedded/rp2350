@@ -101,14 +101,6 @@ template <uint8_t _core> class Core
     };
 
     inline void sleep_us(us_tick_t count)
-        requires(_core == 0)
-    {
-        mtime_cmp(count);
-        wait_for_timer_interrupt();
-    }
-
-    inline void sleep_us(us_tick_t count)
-        requires(_core == 1)
     {
         mtime_cmp(count);
         wait_for_timer_interrupt();
@@ -206,12 +198,14 @@ template <uint8_t _core> class Core
         } while (!(riscv_read_csr(mip) & RVCSR_MIP_MTIP_BITS));
     }
 
-    inline void mtime_cmp(us_tick_t count)
+    inline us_tick_t mtime_cmp(us_tick_t count)
     {
-        auto target = microseconds() + count;
+        auto current = microseconds();
+        auto target = current + count;
         SIO->MTIMECMP = 0xffffffff;
         SIO->MTIMECMPH = target >> 32u;
         SIO->MTIMECMP = target & 0xffffffff;
+        return current;
     }
 };
 

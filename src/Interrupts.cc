@@ -56,6 +56,18 @@ void Interrupts::set_handler(InterruptHandler handler, IRQ irq, bool enable,
     set_isr_params(irq, enable, priority);
 }
 
+void Interrupts::set_core_sw_handler(InterruptHandler handler)
+{
+    if (riscv_read_csr(mhartid))
+    {
+        core1_handler = handler;
+    }
+    else
+    {
+        core0_handler = handler;
+    }
+}
+
 static Interrupts inst;
 Interrupts &Interrupts::singleton()
 {
@@ -363,3 +375,19 @@ void Interrupts::set_isr_force(IRQ irq, bool force)
 }
 
 } // namespace RP2350
+
+/*
+ * SIO->RISCV_SOFTIRQ, MIE.MSIE, MIP.MSIP
+ */
+extern "C" void isr_riscv_machine_soft_irq(void) __attribute__((interrupt));
+extern "C" void isr_riscv_machine_soft_irq(void)
+{
+    if (riscv_read_csr(mhartid))
+    {
+        RP2350::inst.core1_handler();
+    }
+    else
+    {
+        RP2350::inst.core0_handler();
+    }
+}

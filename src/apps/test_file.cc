@@ -65,7 +65,7 @@ int main(void)
 {
     using namespace RP2350;
 
-    app<ToggleApp<500, 0>, ToggleApp<333, 1>>();
+    app<ToggleApp<250, 0>, ToggleApp<333, 1>>();
 
     return 0;
 }

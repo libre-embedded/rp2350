@@ -76,7 +76,12 @@ class Interrupts
     void set_handler(InterruptHandler handler, IRQ irq, bool enable = true,
                      uint8_t priority = 0);
 
+    void set_core_sw_handler(InterruptHandler handler);
+
     static void set_isr_force(IRQ irq, bool force);
+
+    InterruptHandler core0_handler;
+    InterruptHandler core1_handler;
 
   protected:
     std::array<InterruptHandler, num_irqs> handlers;
