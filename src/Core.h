@@ -2,6 +2,7 @@
 
 #include "CobsSio.h"
 #include "CobsUart.h"
+#include "Periodic.h"
 #include "coral/buffer/MessageBuffer.h"
 #include "coral/cli/StringCommandProcessor.h"
 #include "crt0/rvcsr.h"
@@ -27,8 +28,6 @@ Core<core> &get_core(void)
 {
     return get_core1();
 }
-
-using us_tick_t = uint64_t;
 
 template <uint8_t _core> class Core
 {
