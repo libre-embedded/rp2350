@@ -38,7 +38,7 @@ template <uint8_t _core> class Core
     static constexpr auto core = _core;
 
     using Uart = CobsUart<_core>;
-    using Sio = CobsSio<Uart::TxBuffer::Depth>;
+    using Sio = CobsSio<_core, Uart::TxBuffer::Depth>;
     using CommandProcessor = Coral::StringCommandProcessor<128>;
 
     Core() : processor(command_buffer)

@@ -4,13 +4,15 @@
 #include "coral/buffer/cobs/Decoder.h"
 #include "coral/buffer/cobs/Encoder.h"
 #include "coral/logging/LogInterface.h"
+#include "crt0/rvcsr.h"
 #include "hal-rp2350/generated/structs/sio.h"
+#include "hazard3.h"
 
 namespace RP2350
 {
 
-template <std::size_t depth>
-struct CobsSio : public Coral::LogInterface<CobsSio<depth>>
+template <uint8_t _core, std::size_t depth>
+struct CobsSio : public Coral::LogInterface<CobsSio<_core, depth>>
 {
     using Buffer = Coral::PcBuffer<depth, uint8_t>;
     using LogBuffer = Coral::CircularBuffer<depth, char>;
@@ -29,19 +31,67 @@ struct CobsSio : public Coral::LogInterface<CobsSio<depth>>
 
         if (written)
         {
-            // signal interrupt to peer
+            // wait until handler registered
+            // interrupt_peer();
         }
     }
 
-    inline void poll(void)
+    inline void interrupt_peer(void)
+        requires(_core == 0)
     {
-        poll_tx();
+        SIO->RISCV_SOFTIRQ = 2u;
+    }
+    inline void interrupt_peer(void)
+        requires(_core == 1)
+    {
+        SIO->RISCV_SOFTIRQ = 1u;
+    }
+    inline void clear_interrupt(void)
+        requires(_core == 0)
+    {
+        SIO->RISCV_SOFTIRQ = 1u << 8u;
+    }
+    inline void clear_interrupt(void)
+        requires(_core == 1)
+    {
+        SIO->RISCV_SOFTIRQ = 1u << 9u;
+    }
 
+    static inline void enable_sw_interrupt(void)
+    {
+        riscv_set_csr(mie, RVCSR_MIE_MSIE_BITS);
+    }
+
+    class SwInterruptLock : public Coral::ContextLock<SwInterruptLock>
+    {
+      public:
+        inline void lock(void)
+        {
+            riscv_clear_csr(mie, RVCSR_MIE_MSIE_BITS);
+        }
+
+        inline void unlock(void)
+        {
+            enable_sw_interrupt();
+        }
+    };
+
+    inline void poll_rx(void)
+    {
         uint8_t data;
         while (!rx.full() and SIO->get_FIFO_ST_VLD())
         {
             data = SIO->FIFO_RD;
             rx.push(data);
+        }
+    }
+
+    inline void poll(void)
+    {
+        {
+            SwInterruptLock lock;
+            poll_tx();
+            poll_rx();
         }
         decoder.dispatch(rx);
     }
@@ -58,7 +108,9 @@ struct CobsSio : public Coral::LogInterface<CobsSio<depth>>
         log_buffer.template write<default_endian>('|');
         log_buffer.template write<default_endian>(' ');
 
-        // register interrupt handling
+        // register interrupt handler (does rx only)
+
+        enable_sw_interrupt();
     }
 
     static constexpr std::size_t prefix_length = sizeof(struct_id_t) + 3;

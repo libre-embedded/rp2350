@@ -19,6 +19,7 @@ extern "C" void isr_riscv_machine_timer(void)
 extern "C" void isr_riscv_machine_soft_irq(void) __attribute__((interrupt));
 extern "C" void isr_riscv_machine_soft_irq(void)
 {
+    // need to split this into core0/core1 handlers (std function)
     /* system call not yet implemented */
     asm volatile("ebreak");
     while (1)
