@@ -36,6 +36,14 @@ struct CobsSio : public Coral::LogInterface<CobsSio<_core, depth>>
         }
     }
 
+    inline void flush_tx(void)
+    {
+        while (!tx.empty())
+        {
+            poll_tx();
+        }
+    }
+
     inline void interrupt_peer(void)
         requires(_core == 0)
     {

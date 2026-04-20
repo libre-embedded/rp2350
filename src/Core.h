@@ -138,18 +138,38 @@ template <uint8_t _core> class Core
 
         processor.handler = [this](const char **words, std::size_t count) {
             auto &log = logger();
+
+            // need an action struct that the cores can send each other
+            // clean up rp2350 runtime
+
             if (!strcmp(words[0], "reset"))
             {
+                // forward action to peer, then handle action self
+                // constraint-based 'action handler'
+
+                peer.flush_tx();
                 log.log("Handling 'reset'.");
-                // todo - also flush sio
                 uart.flush_tx();
+
+                // shutdown core1
+
+                // signal core1 to shutdown app
+
+                // todo - also flush sio
                 // reset(false);
             }
             else if (!strcmp(words[0], "bootloader"))
             {
+                // forward action to peer, then handle action self
+                // constraint-based 'action handler'
+
+                peer.flush_tx();
                 log.log("Handling 'bootloader'.");
-                // todo - also flush sio
                 uart.flush_tx();
+
+                // signal core1 to shutdown app
+
+                // todo - also flush sio
                 // reset(true);
             }
             else
