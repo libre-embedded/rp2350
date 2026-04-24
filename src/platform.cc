@@ -1,4 +1,7 @@
+#include "platform.h"
 #include "hal-rp2350/generated/structs/clocks.h"
+#include "hal-rp2350/generated/structs/io_bank.h"
+#include "hal-rp2350/generated/structs/pads_bank.h"
 #include "hal-rp2350/generated/structs/pll_sys.h"
 #include "hal-rp2350/generated/structs/sio.h"
 #include "hal-rp2350/generated/structs/ticks.h"
@@ -140,7 +143,7 @@ static inline void clock_init(void)
 
 extern "C" void runtime_init_per_core_h3_irq_registers(void);
 extern "C" uint32_t __vectors;
-void platform_init(void)
+void platform_init(bool default_io)
 {
     /* Install stack protection? */
 
@@ -168,6 +171,16 @@ void platform_init(void)
     for (std::size_t i = 0; i < sio::SPINLOCKS_length; i++)
     {
         SIO->SPINLOCKS[i] = 1;
+    }
+
+    if (default_io)
+    {
+        /* Initialize board LED. */
+        IO_BANK->set_GPIO25_CTRL_FUNCSEL(
+            IO_BANK_GPIO25_CTRL_FUNCSEL::siob_proc_25);
+        static_assert(LED_PIN == 25);
+        SIO->GPIO_OE_SET = 1u << LED_PIN;
+        PADS_BANK->clear_GPIO_ISO(LED_PIN);
     }
 }
 

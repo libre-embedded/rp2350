@@ -1,14 +1,14 @@
 # =====================================
 # generator=datazen
 # version=3.2.4
-# hash=9d1c06f0d68555d2c50c20e99d35af18
+# hash=888ffea00e6f9c2372a121261f5c411b
 # =====================================
 ---
 project:
   name: rp2350
 
   github: {owner: &self libre-embedded}
-  version: {major: 0, minor: 1, patch: 3}
+  version: {major: 0, minor: 1, patch: 4}
 variants:
   clang:
     suffix: &clang_version "-19"

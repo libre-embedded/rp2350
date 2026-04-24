@@ -1,6 +1,8 @@
 ---
 includes:
-  - config/python/ifgen/settings.yaml
-  - package://ifgen/plugins/struct_receiver.yaml
+  - config/python/ifgen/shared_runtime.yaml
 
 namespace: [RP2350]
+
+names:
+  search: [Mcu]

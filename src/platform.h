@@ -2,5 +2,11 @@
 
 namespace RP2350
 {
-void platform_init(void);
-}
+
+#ifndef LED_PIN
+#define LED_PIN 25u
+#endif
+
+void platform_init(bool default_io);
+
+} // namespace RP2350
