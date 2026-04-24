@@ -3,3 +3,6 @@ includes:
   - config/python/ifgen/shared_runtime.yaml
 
 namespace: [RP2350]
+
+names:
+  search: [Mcu]
