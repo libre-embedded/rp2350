@@ -29,7 +29,7 @@ Core<core> &get_core(void)
     return get_core1();
 }
 
-template <uint8_t _core> class Core
+template <uint8_t _core> class Core : public Coral::LogInterface<Core<_core>>
 {
     static_assert(_core < 2);
 
@@ -51,15 +51,13 @@ template <uint8_t _core> class Core
             auto &core = get_core<_core>();
             core.initialize();
 
-            auto &log = core.logger();
-
             /* App initialization. */
             // constructor-based microsecond measurer
             auto tick = microseconds();
             static_cast<T *>(this)->initialize(tick, core);
             auto delta = microseconds() - tick;
-            log.log("initialization: %lu.%06lus", (uint32_t)(delta / 1000000),
-                    (uint32_t)(delta % 1000000));
+            core.log("initialization: %lu.%06lus", (uint32_t)(delta / 1000000),
+                     (uint32_t)(delta % 1000000));
 
             /* App loop. */
             while (true)
@@ -69,30 +67,15 @@ template <uint8_t _core> class Core
                         &core.receiver.mcu_decoder.dropped_bytes,
                         &core.receiver.mcu_decoder.message_count))
                 {
-                    {
-                        auto ctx = core.tx_data_buffer.context();
-                        ctx.template point<default_endian>(
-                            &core.receiver.mcu_decoder);
-                    }
-                    std::size_t size;
-                    core.tx_data_buffer.get_message(core.tx_data_raw.data(),
-                                                    size);
-                    while (!core.uart.encoder.stage(core.tx_data_raw.data(),
-                                                    size))
-                    {
-                        core.uart.poll_tx();
-                    }
-                    bool encoded = false;
-                    while (!encoded)
-                    {
-                        encoded = core.uart.encoder.encode(core.uart.tx);
-                        core.uart.poll_tx();
-                    }
+                    auto ctx = core.tx_data_buffer.context();
+                    ctx.template point<default_endian>(
+                        &core.receiver.mcu_decoder);
                 }
 
                 tick = microseconds();
                 static_cast<T *>(this)->loop(tick, core);
 
+                core.dispatch_telemetry();
                 core.uart.poll();
                 core.peer.poll();
             }
@@ -122,12 +105,18 @@ template <uint8_t _core> class Core
         uart.initialize();
         peer.initialize();
         tx_data_buffer.clear();
+        log_buffer.clear();
 
         /* Set up command handling. */
         receiver.non_struct = [this](const std::byte *data, std::size_t len) {
             command_buffer.push_n((char *)data, len);
             processor.poll();
             return len;
+        };
+
+        /* Forward command structs. */
+        receiver.actionable_handler = [this](const Actionable &actionable) {
+            tx_data_buffer.template point<default_endian>(&actionable);
         };
 
         /* Connect struct receiver. */
@@ -137,8 +126,6 @@ template <uint8_t _core> class Core
         };
 
         processor.handler = [this](const char **words, std::size_t count) {
-            auto &log = logger();
-
             // need an action struct that the cores can send each other
             // clean up rp2350 runtime
 
@@ -148,7 +135,7 @@ template <uint8_t _core> class Core
                 // constraint-based 'action handler'
 
                 peer.flush_tx();
-                log.log("Handling 'reset'.");
+                this->log("Handling 'reset'.");
                 uart.flush_tx();
 
                 // shutdown core1
@@ -164,7 +151,7 @@ template <uint8_t _core> class Core
                 // constraint-based 'action handler'
 
                 peer.flush_tx();
-                log.log("Handling 'bootloader'.");
+                this->log("Handling 'bootloader'.");
                 uart.flush_tx();
 
                 // signal core1 to shutdown app
@@ -174,10 +161,10 @@ template <uint8_t _core> class Core
             }
             else
             {
-                log.log("%u words", count);
+                this->log("%u words", count);
                 for (std::size_t i = 0; i < count; i++)
                 {
-                    log.log("[%u]%s", i, words[i]);
+                    this->log("[%u]%s", i, words[i]);
                 }
             }
         };
@@ -189,22 +176,73 @@ template <uint8_t _core> class Core
     CommandProcessor::Buffer command_buffer;
     CommandProcessor processor;
 
-    /* telemetry */
-    Coral::MessageBuffer<Uart::TxBuffer::Depth, 1> tx_data_buffer;
-    byte_array<Uart::TxBuffer::Depth> tx_data_raw;
+    static constexpr auto message_depth = 4;
+    static constexpr auto buffer_depth = Uart::TxBuffer::Depth / message_depth;
 
-    inline Coral::LogInterface<Uart> &logger(void)
-        requires(core == 0)
+    /* telemetry */
+    Coral::MessageBuffer<buffer_depth, message_depth> tx_data_buffer;
+    byte_array<buffer_depth> tx_data_raw;
+
+    /* logging */
+    Coral::MessageBuffer<buffer_depth, message_depth, char> log_buffer;
+    char log_buffer_raw[buffer_depth];
+
+    void vlog_impl(const char *fmt, va_list args)
     {
-        return uart;
-    }
-    inline Coral::LogInterface<Sio> &logger(void)
-        requires(core == 1)
-    {
-        return peer;
+        auto ctx = log_buffer.context();
+
+        /* Message header. */
+        ctx.template custom_header<default_endian, struct_id_t>();
+        // may eventually need custom-message multiplexing
+
+        /* Core identifier. */
+        log_buffer.template write<default_endian, uint8_t>(48 + core);
+        log_buffer.template write<default_endian>('|');
+        log_buffer.template write<default_endian>(' ');
+
+        /* Message. */
+        ctx.vlog_impl(fmt, args);
     }
 
   protected:
+    inline void dispatch_telemetry(void)
+    {
+        std::size_t len;
+
+        /* Telemetry points. */
+        while (ToBool(tx_data_buffer.get_message(tx_data_raw.data(), len)))
+        {
+            handle_tlm_message(len);
+        }
+
+        /* Log messages. */
+        while (ToBool(log_buffer.get_message(log_buffer_raw, len)))
+        {
+            handle_log_message(len);
+        }
+    }
+
+    inline void handle_tlm_message(std::size_t len)
+        requires(core == 0)
+    {
+        uart.blocking_write((const char *)tx_data_raw.data(), len);
+    }
+    inline void handle_log_message(std::size_t len)
+        requires(core == 0)
+    {
+        uart.blocking_write(log_buffer_raw, len);
+    }
+    inline void handle_log_message(std::size_t len)
+        requires(core == 1)
+    {
+        peer.blocking_write(log_buffer_raw, len);
+    }
+    inline void handle_tlm_message(std::size_t len)
+        requires(core == 1)
+    {
+        peer.blocking_write((const char *)tx_data_raw.data(), len);
+    }
+
     inline void wait_for_timer_interrupt(void)
     {
         /* Enable interrupt signal (cleared by handler). */

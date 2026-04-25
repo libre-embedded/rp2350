@@ -4,7 +4,6 @@
 #include "coral/buffer/PcBuffer.h"
 #include "coral/buffer/cobs/Decoder.h"
 #include "coral/buffer/cobs/Encoder.h"
-#include "coral/logging/LogInterface.h"
 #include "crt0/rvcsr.h"
 #include "hal-rp2350/generated/structs/sio.h"
 #include "hazard3.h"
@@ -12,11 +11,9 @@
 namespace RP2350
 {
 
-template <uint8_t _core, std::size_t depth>
-struct CobsSio : public Coral::LogInterface<CobsSio<_core, depth>>
+template <uint8_t _core, std::size_t depth> struct CobsSio
 {
     using Buffer = Coral::PcBuffer<depth, uint8_t>;
-    using LogBuffer = Coral::CircularBuffer<depth, char>;
     using Decoder = Coral::Cobs::MessageDecoder<depth, uint8_t>;
 
     inline void poll_tx(void)
@@ -110,13 +107,6 @@ struct CobsSio : public Coral::LogInterface<CobsSio<_core, depth>>
     {
         tx.clear();
         rx.clear();
-        log_buffer.reset();
-
-        /* Custom message header. */
-        log_buffer.template write<default_endian>(struct_id_t());
-        log_buffer.template write<default_endian, uint8_t>(48 + SIO->CPUID);
-        log_buffer.template write<default_endian>('|');
-        log_buffer.template write<default_endian>(' ');
 
         /* Set up interrupt-driven communication. */
         Interrupts::singleton().set_core_sw_handler([this]() {
@@ -142,19 +132,8 @@ struct CobsSio : public Coral::LogInterface<CobsSio<_core, depth>>
         }
     }
 
-    void vlog_impl(const char *fmt, va_list args)
-    {
-        auto n = vsnprintf((char *)(log_buffer.head() + prefix_length),
-                           LogBuffer::Depth - prefix_length, fmt, args);
-        if (n > 0)
-        {
-            blocking_write(log_buffer.head(), n + prefix_length);
-        }
-    }
-
     Buffer tx;
     Buffer rx;
-    LogBuffer log_buffer;
     Decoder decoder;
     Coral::Cobs::MessageEncoder encoder;
 };

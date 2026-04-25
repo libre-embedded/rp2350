@@ -1,5 +1,7 @@
 #pragma once
 
+#include <cstdint>
+
 #ifndef __hazard3_block
 #define __hazard3_block() asm volatile("slt x0, x0, x0" : : : "memory")
 #endif

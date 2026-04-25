@@ -52,8 +52,8 @@ class ToggleApp : public Core<_core>::App<ToggleApp<millis, _core>>
             Interrupts::set_isr_force(Interrupts::IRQ::SPARE_0, true);
         }
 
-        core.logger().log("%lu.%06lus", (uint32_t)(tick / 1000000),
-                          (uint32_t)(tick % 1000000));
+        core.log("%lu.%06lus", (uint32_t)(tick / 1000000),
+                 (uint32_t)(tick % 1000000));
 
         core.sleep_us(millis * 1000);
     }

@@ -4,7 +4,6 @@
 #include "Interrupts.h"
 #include "coral/buffer/cobs/Decoder.h"
 #include "coral/buffer/cobs/Encoder.h"
-#include "coral/logging/LogInterface.h"
 #include "hal-rp2350/generated/structs/io_bank.h"
 #include "hal-rp2350/generated/structs/pads_bank.h"
 #include "hal-rp2xxx/generated/structs/uart.h"
@@ -12,8 +11,7 @@
 namespace RP2350
 {
 
-template <uint8_t _core, uint8_t dma_offset = 0>
-struct CobsUart : public Coral::LogInterface<CobsUart<_core>>
+template <uint8_t _core, uint8_t dma_offset = 0> struct CobsUart
 {
     using TxDma = DmaChannel<dma_offset, _core>;
     using RxDma = DmaChannel<dma_offset + 1, _core>;
@@ -27,7 +25,6 @@ struct CobsUart : public Coral::LogInterface<CobsUart<_core>>
     RxBuffer rx;
     Decoder decoder;
     Coral::Cobs::MessageEncoder encoder;
-    LogBuffer log_buffer;
     volatile bool rx_pending;
 
     static inline volatile uint32_t *dma_status(void)
@@ -150,14 +147,7 @@ struct CobsUart : public Coral::LogInterface<CobsUart<_core>>
     {
         tx.clear();
         rx.clear();
-        log_buffer.reset();
         rx_pending = false;
-
-        /* Custom message header. */
-        log_buffer.template write<default_endian>(struct_id_t());
-        log_buffer.template write<default_endian, uint8_t>(48 + _core);
-        log_buffer.template write<default_endian>('|');
-        log_buffer.template write<default_endian>(' ');
 
         if (_core)
         {
@@ -234,16 +224,6 @@ struct CobsUart : public Coral::LogInterface<CobsUart<_core>>
         {
             encoded = encoder.encode(tx);
             poll_tx();
-        }
-    }
-
-    void vlog_impl(const char *fmt, va_list args)
-    {
-        auto n = vsnprintf((char *)(log_buffer.head() + prefix_length),
-                           LogBuffer::Depth - prefix_length, fmt, args);
-        if (n > 0)
-        {
-            blocking_write(log_buffer.head(), n + prefix_length);
         }
     }
 };

@@ -1,4 +1,5 @@
 #include "Core.h"
+#include "GlobalLogger.h"
 #include "app.h"
 #include "core1.h"
 #include "crt0/rvcsr.h"
@@ -34,8 +35,9 @@ class ToggleApp : public Core<_core>::App<ToggleApp<millis, _core>>
         if (toggler.poll(tick))
         {
             SIO->GPIO_OUT_XOR = 1u << LED_PIN;
-            core.logger().log("%lu.%06lus", (uint32_t)(tick / 1000000),
-                              (uint32_t)(tick % 1000000));
+            core.log("%lu.%06lus", (uint32_t)(tick / 1000000),
+                     (uint32_t)(tick % 1000000));
+            LogIf(true);
         }
     }
 

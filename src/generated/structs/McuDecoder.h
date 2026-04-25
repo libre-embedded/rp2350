@@ -15,7 +15,7 @@ namespace RP2350
 struct [[gnu::packed]] McuDecoder
 {
     /* Constant attributes. */
-    static constexpr struct_id_t id = 6;    /*!< McuDecoder's identifier. */
+    static constexpr struct_id_t id = 7;    /*!< McuDecoder's identifier. */
     static constexpr std::size_t size = 10; /*!< McuDecoder's size in bytes. */
 
     /* Fields. */

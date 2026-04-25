@@ -7,6 +7,7 @@
 #ifndef RP2350_CUSTOM_STRUCT_RECEIVER_H
 #define RP2350_CUSTOM_STRUCT_RECEIVER_H
 
+#include "../structs/Actionable.h"
 #include "../structs/McuDecoder.h"
 #include <functional>
 
@@ -21,6 +22,9 @@ using non_struct_handler =
 
 struct StructReceiver
 {
+    Actionable actionable;
+    struct_handler<decltype(actionable)> actionable_handler = nullptr;
+
     McuDecoder mcu_decoder;
     struct_handler<decltype(mcu_decoder)> mcu_decoder_handler = nullptr;
 
@@ -69,6 +73,26 @@ struct StructReceiver
                 {
                     drop_message(len);
                 }
+            }
+            else
+            {
+                drop_message(len);
+            }
+            break;
+        case decltype(actionable)::id:
+            if (len >= decltype(actionable)::size)
+            {
+                actionable.decode<endianness>(
+                    reinterpret_cast<const decltype(actionable) *>(data)
+                        ->raw_ro());
+
+                if (actionable_handler)
+                {
+                    actionable_handler(actionable);
+                }
+
+                data += decltype(actionable)::size;
+                len -= decltype(actionable)::size;
             }
             else
             {

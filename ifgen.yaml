@@ -5,4 +5,4 @@ includes:
 namespace: [RP2350]
 
 names:
-  search: [Mcu]
+  search: [Mcu, Action]
