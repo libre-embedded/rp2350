@@ -117,6 +117,8 @@ template <uint8_t _core> class Core : public Coral::LogInterface<Core<_core>>
         /* Forward command structs. */
         receiver.actionable_handler = [this](const Actionable &actionable) {
             tx_data_buffer.template point<default_endian>(&actionable);
+
+            // forward to peer
         };
 
         /* Connect struct receiver. */

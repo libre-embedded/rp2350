@@ -11,8 +11,9 @@
 namespace RP2350
 {
 
-template <uint8_t _core, uint8_t dma_offset = 0> struct CobsUart
+template <uint8_t _core, uint8_t dma_offset = 0> class CobsUart
 {
+  public:
     using TxDma = DmaChannel<dma_offset, _core>;
     using RxDma = DmaChannel<dma_offset + 1, _core>;
     using TxBuffer = TxDma::template TxBuffer<>;
@@ -25,61 +26,12 @@ template <uint8_t _core, uint8_t dma_offset = 0> struct CobsUart
     RxBuffer rx;
     Decoder decoder;
     Coral::Cobs::MessageEncoder encoder;
+    volatile bool tx_pending;
     volatile bool rx_pending;
 
     static inline volatile uint32_t *dma_status(void)
     {
         return &DMA->INT[_core].S;
-    }
-
-    inline void poll_tx_interrupt(void)
-    {
-        auto *stat = TxDma::tx_status();
-        if (*stat & TxDma::mask)
-        {
-            tx.pop_n(nullptr, TxDma::debug()->TCR);
-            *stat |= TxDma::mask;
-            poll_tx_raw();
-        }
-    }
-
-    inline void poll_rx_interrupt(void)
-    {
-        auto *stat = RxDma::rx_status();
-        if (*stat & RxDma::mask)
-        {
-            rx.push_n(nullptr, RxDma::debug()->TCR, true);
-            rx_pending = false;
-            *stat |= RxDma::mask;
-            poll_rx_raw();
-        }
-    }
-
-    inline void poll_rx_raw(void)
-    {
-        auto *ctl = RxDma::control();
-        if (!rx_pending and !rx.full() and !ctl->get_CTRL_TRIG_BUSY())
-        {
-            rx_pending = true;
-            ctl->AL1_TRANS_COUNT_TRIG =
-                instance()->get_UARTRIS_RXRIS() ? 16 : 1;
-        }
-    }
-
-    inline void poll_tx_raw(void)
-    {
-        auto count = tx.state.data_available();
-        auto *ctl = TxDma::control();
-        if (count and !ctl->get_CTRL_TRIG_BUSY())
-        {
-            ctl->AL1_TRANS_COUNT_TRIG = count;
-        }
-    }
-
-    inline void poll_tx(void)
-    {
-        typename TxDma::TxLock lock;
-        poll_tx_raw();
     }
 
     inline void flush_tx(void)
@@ -102,43 +54,13 @@ template <uint8_t _core, uint8_t dma_offset = 0> struct CobsUart
         poll_tx();
 
         /* Check receive. */
+        if (!rx_pending)
         {
             typename RxDma::RxLock lock;
             poll_rx_raw();
         }
 
         decoder.dispatch(rx);
-    }
-
-    static inline volatile RP2XXX::uart *instance(void)
-        requires(_core == 0)
-    {
-        return RP2XXX::UART0_2350;
-    }
-    static inline volatile RP2XXX::uart *instance(void)
-        requires(_core == 1)
-    {
-        return RP2XXX::UART1_2350;
-    }
-
-    static inline void uart_isr(void)
-    {
-        auto *inst = instance();
-        bool FE, PE, BE, OE;
-        inst->get_UARTRSR(FE, PE, BE, OE);
-        /* could track/count errors encountered here */
-        inst->set_UARTRSR(FE, PE, BE, OE);
-
-        /* Empty fifo. */
-        uint8_t data;
-        while (!inst->get_UARTFR_RXFE())
-        {
-            data = inst->get_UARTDR_DATA();
-        }
-        (void)data;
-
-        /* Clear interrupts. */
-        inst->UARTICR = inst->UARTMIS;
     }
 
     static constexpr std::size_t prefix_length = sizeof(struct_id_t) + 3;
@@ -148,6 +70,7 @@ template <uint8_t _core, uint8_t dma_offset = 0> struct CobsUart
         tx.clear();
         rx.clear();
         rx_pending = false;
+        tx_pending = false;
 
         if (_core)
         {
@@ -224,6 +147,93 @@ template <uint8_t _core, uint8_t dma_offset = 0> struct CobsUart
         {
             encoded = encoder.encode(tx);
             poll_tx();
+        }
+    }
+
+  protected:
+    static inline volatile RP2XXX::uart *instance(void)
+        requires(_core == 0)
+    {
+        return RP2XXX::UART0_2350;
+    }
+    static inline volatile RP2XXX::uart *instance(void)
+        requires(_core == 1)
+    {
+        return RP2XXX::UART1_2350;
+    }
+
+    inline void poll_tx_interrupt(void)
+    {
+        auto *stat = TxDma::tx_status();
+        if (*stat & TxDma::mask)
+        {
+            tx.pop_n(nullptr, TxDma::debug()->TCR);
+            tx_pending = false;
+            *stat |= TxDma::mask;
+            poll_tx_raw();
+        }
+    }
+
+    inline void poll_rx_interrupt(void)
+    {
+        auto *stat = RxDma::rx_status();
+        if (*stat & RxDma::mask)
+        {
+            rx.push_n(nullptr, RxDma::debug()->TCR, true);
+            rx_pending = false;
+            *stat |= RxDma::mask;
+            poll_rx_raw();
+        }
+    }
+
+    inline void poll_rx_raw(void)
+    {
+        auto *ctl = RxDma::control();
+        if (!rx.full() and !ctl->get_CTRL_TRIG_BUSY())
+        {
+            rx_pending = true;
+            ctl->AL1_TRANS_COUNT_TRIG =
+                instance()->get_UARTRIS_RXRIS() ? 16 : 1;
+        }
+    }
+
+    inline void poll_tx_raw(void)
+    {
+        auto count = tx.state.data_available();
+        auto *ctl = TxDma::control();
+        if (count and !ctl->get_CTRL_TRIG_BUSY())
+        {
+            tx_pending = true;
+            ctl->AL1_TRANS_COUNT_TRIG = count;
+        }
+    }
+
+    static inline void uart_isr(void)
+    {
+        auto *inst = instance();
+        bool FE, PE, BE, OE;
+        inst->get_UARTRSR(FE, PE, BE, OE);
+        /* could track/count errors encountered here */
+        inst->set_UARTRSR(FE, PE, BE, OE);
+
+        /* Empty fifo. */
+        uint8_t data;
+        while (!inst->get_UARTFR_RXFE())
+        {
+            data = inst->get_UARTDR_DATA();
+        }
+        (void)data;
+
+        /* Clear interrupts. */
+        inst->UARTICR = inst->UARTMIS;
+    }
+
+    inline void poll_tx(void)
+    {
+        if (!tx_pending)
+        {
+            typename TxDma::TxLock lock;
+            poll_tx_raw();
         }
     }
 };
