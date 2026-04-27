@@ -22,6 +22,9 @@ static inline void enable_xosc(void)
 }
 
 /*
+ * Not necessary to use timer peripherals for microsecond timebase thanks
+ * to "RISC-V Machine-mode" timer.
+ *
 #include "hal-rp2350/generated/structs/timer.h"
 us_tick_t microseconds(void)
 {
@@ -143,7 +146,7 @@ static inline void clock_init(void)
 
 extern "C" void runtime_init_per_core_h3_irq_registers(void);
 extern "C" uint32_t __vectors;
-void platform_init(bool default_io)
+void platform_init(void)
 {
     /* Install stack protection? */
 
@@ -160,7 +163,7 @@ void platform_init(bool default_io)
     BOUNCE(ADC);
     BOUNCE(DMA);
     BOUNCE(UART0);
-    BOUNCE(UART1);
+    // BOUNCE(UART1);
     BOUNCE(PIO0);
     BOUNCE(PIO1);
     BOUNCE(PIO2);
@@ -171,16 +174,6 @@ void platform_init(bool default_io)
     for (std::size_t i = 0; i < sio::SPINLOCKS_length; i++)
     {
         SIO->SPINLOCKS[i] = 1;
-    }
-
-    if (default_io)
-    {
-        /* Initialize board LED. */
-        IO_BANK->set_GPIO25_CTRL_FUNCSEL(
-            IO_BANK_GPIO25_CTRL_FUNCSEL::siob_proc_25);
-        static_assert(LED_PIN == 25);
-        SIO->GPIO_OE_SET = 1u << LED_PIN;
-        PADS_BANK->clear_GPIO_ISO(LED_PIN);
     }
 }
 

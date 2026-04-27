@@ -9,6 +9,10 @@
 namespace RP2350
 {
 
+#ifndef LED_PIN
+#define LED_PIN 25u
+#endif
+
 template <uint32_t millis, uint8_t _core>
 class ToggleApp : public Core<_core>::App<ToggleApp<millis, _core>>
 {
@@ -20,6 +24,13 @@ class ToggleApp : public Core<_core>::App<ToggleApp<millis, _core>>
 
         if (!_core)
         {
+            /* Initialize board LED. */
+            IO_BANK->set_GPIO25_CTRL_FUNCSEL(
+                IO_BANK_GPIO25_CTRL_FUNCSEL::siob_proc_25);
+            static_assert(LED_PIN == 25);
+            SIO->GPIO_OE_SET |= 1u << LED_PIN;
+            PADS_BANK->clear_GPIO_ISO(LED_PIN);
+
             /* interrupt testing */
             auto &inst = Interrupts::singleton();
             inst.set_handler(
