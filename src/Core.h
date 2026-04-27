@@ -46,6 +46,27 @@ template <uint8_t _core> class Core : public Coral::LogInterface<Core<_core>>
     template <class T> class App
     {
       public:
+        inline void app_loop(Core<_core> &core)
+            requires(_core == 0)
+        {
+            core.uart.poll();
+
+            if (core.uart.decoder.stats(
+                    &core.receiver.mcu_decoder.buffer_bytes,
+                    &core.receiver.mcu_decoder.dropped_bytes,
+                    &core.receiver.mcu_decoder.message_count))
+            {
+                auto ctx = core.tx_data_buffer.context();
+                ctx.template point<default_endian>(&core.receiver.mcu_decoder);
+            }
+        }
+
+        inline void app_loop(Core<_core> &core)
+            requires(_core == 1)
+        {
+            (void)core;
+        }
+
         App()
         {
             auto &core = get_core<_core>();
@@ -62,21 +83,11 @@ template <uint8_t _core> class Core : public Coral::LogInterface<Core<_core>>
             /* App loop. */
             while (true)
             {
-                if (core.uart.decoder.stats(
-                        &core.receiver.mcu_decoder.buffer_bytes,
-                        &core.receiver.mcu_decoder.dropped_bytes,
-                        &core.receiver.mcu_decoder.message_count))
-                {
-                    auto ctx = core.tx_data_buffer.context();
-                    ctx.template point<default_endian>(
-                        &core.receiver.mcu_decoder);
-                }
-
                 tick = microseconds();
                 static_cast<T *>(this)->loop(tick, core);
 
+                app_loop(core);
                 core.dispatch_telemetry();
-                core.uart.poll();
                 core.peer.poll();
             }
         }
@@ -101,8 +112,34 @@ template <uint8_t _core> class Core : public Coral::LogInterface<Core<_core>>
     }
 
     inline void initialize(void)
+        requires(_core == 0)
     {
+        initialize_shared();
+
         uart.initialize();
+
+        /* Connect struct receiver. */
+        uart.decoder.callback = [this](const Uart::Decoder::Array &message,
+                                       std::size_t len) {
+            receiver.handle_message<>((const std::byte *)message.data(), len);
+        };
+
+        /* Forward messages from core1. */
+        peer.decoder.callback =
+            [this](const Core<_core>::Sio::Decoder::Array &message,
+                   std::size_t len) {
+                uart.blocking_write((const char *)message.data(), len);
+            };
+    }
+
+    inline void initialize(void)
+        requires(_core == 1)
+    {
+        initialize_shared();
+    }
+
+    inline void initialize_shared(void)
+    {
         peer.initialize();
         tx_data_buffer.clear();
         log_buffer.clear();
@@ -119,12 +156,6 @@ template <uint8_t _core> class Core : public Coral::LogInterface<Core<_core>>
             tx_data_buffer.template point<default_endian>(&actionable);
 
             // forward to peer
-        };
-
-        /* Connect struct receiver. */
-        uart.decoder.callback = [this](const Uart::Decoder::Array &message,
-                                       std::size_t len) {
-            receiver.handle_message<>((const std::byte *)message.data(), len);
         };
 
         processor.handler = [this](const char **words, std::size_t count) {

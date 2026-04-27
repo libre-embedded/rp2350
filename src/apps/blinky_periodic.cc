@@ -16,18 +16,8 @@ class ToggleApp : public Core<_core>::App<ToggleApp<millis, _core>>
   public:
     inline void initialize(us_tick_t tick, Core<_core> &core)
     {
+        (void)core;
         toggler.current = tick;
-
-        if (!_core)
-        {
-            /* Forward messages from core1. */
-            core.peer.decoder.callback =
-                [&core](const Core<_core>::Sio::Decoder::Array &message,
-                        std::size_t len) {
-                    core.uart.blocking_write((const char *)message.data(),
-                                             len);
-                };
-        }
     }
 
     inline void loop(us_tick_t tick, Core<_core> &core)

@@ -16,17 +16,10 @@ class ToggleApp : public Core<_core>::App<ToggleApp<millis, _core>>
     inline void initialize(us_tick_t tick, Core<_core> &core)
     {
         (void)tick;
+        (void)core;
 
         if (!_core)
         {
-            /* Forward messages from core1. */
-            core.peer.decoder.callback =
-                [&core](const Core<_core>::Sio::Decoder::Array &message,
-                        std::size_t len) {
-                    core.uart.blocking_write((const char *)message.data(),
-                                             len);
-                };
-
             /* interrupt testing */
             auto &inst = Interrupts::singleton();
             inst.set_handler(
