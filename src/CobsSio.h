@@ -124,10 +124,8 @@ template <uint8_t _core, std::size_t depth> struct CobsSio
         {
             poll_tx();
         }
-        bool encoded = false;
-        while (!encoded)
+        while (!encoder.encode(tx))
         {
-            encoded = encoder.encode(tx);
             poll_tx();
         }
     }

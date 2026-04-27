@@ -142,10 +142,8 @@ template <uint8_t _core, uint8_t dma_offset = 0> class CobsUart
         {
             poll_tx();
         }
-        bool encoded = false;
-        while (!encoded)
+        while (!encoder.encode(tx))
         {
-            encoded = encoder.encode(tx);
             poll_tx();
         }
     }

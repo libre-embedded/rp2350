@@ -43,30 +43,10 @@ template <uint8_t _core> class Core : public Coral::LogInterface<Core<_core>>
     Core() : processor(command_buffer)
     {
     }
+
     template <class T> class App
     {
       public:
-        inline void app_loop(Core<_core> &core)
-            requires(_core == 0)
-        {
-            core.uart.poll();
-
-            if (core.uart.decoder.stats(
-                    &core.receiver.mcu_decoder.buffer_bytes,
-                    &core.receiver.mcu_decoder.dropped_bytes,
-                    &core.receiver.mcu_decoder.message_count))
-            {
-                auto ctx = core.tx_data_buffer.context();
-                ctx.template point<default_endian>(&core.receiver.mcu_decoder);
-            }
-        }
-
-        inline void app_loop(Core<_core> &core)
-            requires(_core == 1)
-        {
-            (void)core;
-        }
-
         App()
         {
             auto &core = get_core<_core>();
@@ -83,13 +63,33 @@ template <uint8_t _core> class Core : public Coral::LogInterface<Core<_core>>
             /* App loop. */
             while (true)
             {
-                tick = microseconds();
-                static_cast<T *>(this)->loop(tick, core);
-
-                app_loop(core);
+                static_cast<T *>(this)->loop(microseconds(), core);
+                core_loop(core);
                 core.dispatch_telemetry();
                 core.peer.poll();
             }
+        }
+
+      protected:
+        inline void core_loop(Core<_core> &core)
+            requires(_core == 0)
+        {
+            core.uart.poll();
+
+            if (core.uart.decoder.stats(
+                    &core.receiver.mcu_decoder.buffer_bytes,
+                    &core.receiver.mcu_decoder.dropped_bytes,
+                    &core.receiver.mcu_decoder.message_count))
+            {
+                auto ctx = core.tx_data_buffer.context();
+                ctx.template point<default_endian>(&core.receiver.mcu_decoder);
+            }
+        }
+
+        inline void core_loop(Core<_core> &core)
+            requires(_core == 1)
+        {
+            (void)core;
         }
     };
 
@@ -121,10 +121,11 @@ template <uint8_t _core> class Core : public Coral::LogInterface<Core<_core>>
         /* Connect struct receiver. */
         uart.decoder.callback = [this](const Uart::Decoder::Array &message,
                                        std::size_t len) {
+            peer.blocking_write((const char *)message.data(), len);
             receiver.handle_message<>((const std::byte *)message.data(), len);
         };
 
-        /* Forward messages from core1. */
+        /* Forward messages from core 1. */
         peer.decoder.callback =
             [this](const Core<_core>::Sio::Decoder::Array &message,
                    std::size_t len) {
@@ -136,71 +137,14 @@ template <uint8_t _core> class Core : public Coral::LogInterface<Core<_core>>
         requires(_core == 1)
     {
         initialize_shared();
-    }
 
-    inline void initialize_shared(void)
-    {
-        peer.initialize();
-        tx_data_buffer.clear();
-        log_buffer.clear();
-
-        /* Set up command handling. */
-        receiver.non_struct = [this](const std::byte *data, std::size_t len) {
-            command_buffer.push_n((char *)data, len);
-            processor.poll();
-            return len;
-        };
-
-        /* Forward command structs. */
-        receiver.actionable_handler = [this](const Actionable &actionable) {
-            tx_data_buffer.template point<default_endian>(&actionable);
-
-            // forward to peer
-        };
-
-        processor.handler = [this](const char **words, std::size_t count) {
-            // need an action struct that the cores can send each other
-            // clean up rp2350 runtime
-
-            if (!strcmp(words[0], "reset"))
-            {
-                // forward action to peer, then handle action self
-                // constraint-based 'action handler'
-
-                peer.flush_tx();
-                this->log("Handling 'reset'.");
-                uart.flush_tx();
-
-                // shutdown core1
-
-                // signal core1 to shutdown app
-
-                // todo - also flush sio
-                // reset(false);
-            }
-            else if (!strcmp(words[0], "bootloader"))
-            {
-                // forward action to peer, then handle action self
-                // constraint-based 'action handler'
-
-                peer.flush_tx();
-                this->log("Handling 'bootloader'.");
-                uart.flush_tx();
-
-                // signal core1 to shutdown app
-
-                // todo - also flush sio
-                // reset(true);
-            }
-            else
-            {
-                this->log("%u words", count);
-                for (std::size_t i = 0; i < count; i++)
-                {
-                    this->log("[%u]%s", i, words[i]);
-                }
-            }
-        };
+        /* Handle messages from core 0. */
+        peer.decoder.callback =
+            [this](const Core<_core>::Sio::Decoder::Array &message,
+                   std::size_t len) {
+                receiver.handle_message<>((const std::byte *)message.data(),
+                                          len);
+            };
     }
 
     Uart uart;
@@ -238,6 +182,13 @@ template <uint8_t _core> class Core : public Coral::LogInterface<Core<_core>>
     }
 
   protected:
+    inline void initialize_shared(void)
+    {
+        peer.initialize();
+        tx_data_buffer.clear();
+        log_buffer.clear();
+    }
+
     inline void dispatch_telemetry(void)
     {
         std::size_t len;
