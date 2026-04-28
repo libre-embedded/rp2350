@@ -3,6 +3,7 @@
 #include "Pio.h"
 #include "PioWriter.h"
 #include "app.h"
+#include "bootrom.h"
 #include "core1.h"
 #include "crt0/rvcsr.h"
 #include "hal-rp2350/generated/structs/sio.h"
@@ -56,12 +57,12 @@ class ToggleApp : public Core<_core>::App<ToggleApp<millis, _core>>
             if (!strcmp(words[0], "reset"))
             {
                 core.log("Handling 'reset'.");
-                // reset(false);
+                reset(false);
             }
             else if (!strcmp(words[0], "bootloader"))
             {
                 core.log("Handling 'bootloader'.");
-                // reset(true);
+                reset(true);
             }
 
             core.flush_tx();
