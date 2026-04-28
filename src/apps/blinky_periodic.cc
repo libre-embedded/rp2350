@@ -3,7 +3,6 @@
 #include "Pio.h"
 #include "PioWriter.h"
 #include "app.h"
-#include "bootrom.h"
 #include "core1.h"
 #include "crt0/rvcsr.h"
 #include "hal-rp2350/generated/structs/sio.h"
@@ -48,24 +47,6 @@ class ToggleApp : public Core<_core>::App<ToggleApp<millis, _core>>
         };
         core.receiver.rgb_demo_handler = [&core](const RgbDemo &rgb_demo) {
             core.tx_data_buffer.template point<default_endian>(&rgb_demo);
-        };
-
-        core.processor.handler = [&core](const char **words,
-                                         [[maybe_unused]] std::size_t count) {
-            core.peer.flush_tx();
-
-            if (!strcmp(words[0], "reset"))
-            {
-                core.log("Handling 'reset'.");
-                reset(false);
-            }
-            else if (!strcmp(words[0], "bootloader"))
-            {
-                core.log("Handling 'bootloader'.");
-                reset(true);
-            }
-
-            core.flush_tx();
         };
 
         /* Initialize RGB LED pin. */
@@ -157,14 +138,7 @@ class ToggleApp : public Core<_core>::App<ToggleApp<millis, _core>>
     inline void initialize_shared(us_tick_t tick, Core<_core> &core)
     {
         toggler.current = tick;
-
-        /* Set up command handling. */
-        core.receiver.non_struct = [&core](const std::byte *data,
-                                           std::size_t len) {
-            core.command_buffer.push_n((char *)data, len);
-            core.processor.poll();
-            return len;
-        };
+        (void)core;
     }
 };
 

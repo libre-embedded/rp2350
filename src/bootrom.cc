@@ -40,6 +40,7 @@ void reset(bool bootloader)
     if (bootloader)
     {
         flags |= 0x02;
+        /* Assumes Pico 2 (board LED). */
         p0 |= 0x20;
         p1 = 25;
     }

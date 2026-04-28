@@ -3,6 +3,7 @@
 #include "CobsSio.h"
 #include "CobsUart.h"
 #include "Periodic.h"
+#include "bootrom.h"
 #include "coral/buffer/MessageBuffer.h"
 #include "coral/cli/StringCommandProcessor.h"
 #include "crt0/rvcsr.h"
@@ -131,6 +132,23 @@ template <uint8_t _core> class Core : public Coral::LogInterface<Core<_core>>
                    std::size_t len) {
                 uart.blocking_write((const char *)message.data(), len);
             };
+
+        /* Handle command-line commands. */
+        processor.handler = [this](const char **words,
+                                   [[maybe_unused]] std::size_t count) {
+            if (!strcmp(words[0], "reset"))
+            {
+                this->log("Handling 'reset'.");
+                reset(false);
+            }
+            else if (!strcmp(words[0], "bootloader"))
+            {
+                this->log("Handling 'bootloader'.");
+                reset(true);
+            }
+
+            flush_tx();
+        };
     }
 
     inline void initialize(void)
@@ -202,6 +220,13 @@ template <uint8_t _core> class Core : public Coral::LogInterface<Core<_core>>
         peer.initialize();
         tx_data_buffer.clear();
         log_buffer.clear();
+
+        /* Set up command handling. */
+        receiver.non_struct = [this](const std::byte *data, std::size_t len) {
+            command_buffer.push_n((char *)data, len);
+            processor.poll();
+            return len;
+        };
     }
 
     inline void dispatch_telemetry(void)
