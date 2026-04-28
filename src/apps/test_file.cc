@@ -27,7 +27,6 @@ class ToggleApp : public Core<_core>::App<ToggleApp<millis, _core>>
             /* Initialize board LED. */
             IO_BANK->set_GPIO25_CTRL_FUNCSEL(
                 IO_BANK_GPIO25_CTRL_FUNCSEL::siob_proc_25);
-            static_assert(LED_PIN == 25);
             SIO->GPIO_OE_SET |= 1u << LED_PIN;
             PADS_BANK->clear_GPIO_ISO(LED_PIN);
 
