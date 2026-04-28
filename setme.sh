@@ -6,7 +6,7 @@ test $TOOLCHAIN
 TARGET=rp2350
 test $TARGET
 
-APP=test_file
+APP=blinky_periodic
 test $APP
 
 source ./.env

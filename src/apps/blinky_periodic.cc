@@ -45,6 +45,27 @@ class ToggleApp : public Core<_core>::App<ToggleApp<millis, _core>>
 
             // handle action
         };
+        core.receiver.rgb_demo_handler = [&core](const RgbDemo &rgb_demo) {
+            core.tx_data_buffer.template point<default_endian>(&rgb_demo);
+        };
+
+        core.processor.handler = [&core](const char **words,
+                                         [[maybe_unused]] std::size_t count) {
+            core.peer.flush_tx();
+
+            if (!strcmp(words[0], "reset"))
+            {
+                core.log("Handling 'reset'.");
+                // reset(false);
+            }
+            else if (!strcmp(words[0], "bootloader"))
+            {
+                core.log("Handling 'bootloader'.");
+                // reset(true);
+            }
+
+            core.flush_tx();
+        };
 
         /* Initialize RGB LED pin. */
         IO_BANK->set_GPIO15_CTRL_FUNCSEL(IO_BANK_GPIO15_CTRL_FUNCSEL::pio0_15);
@@ -78,21 +99,11 @@ class ToggleApp : public Core<_core>::App<ToggleApp<millis, _core>>
         /* Set pin to output. */
         sm.INSTR = Pio::set<Pio::SetDst::PINDIRS, 1>();
 
-        /* Handle RGB LED messages. */
+        /* Clear LEDs. */
         for (uint8_t i = 0u; i < RgbDemo::leds_length; i++)
         {
             PIO0->TXF[sm_index] = 0u;
         }
-        core.receiver.rgb_demo_handler = [&core](const RgbDemo &rgb_demo) {
-            core.tx_data_buffer.template point<default_endian>(&rgb_demo);
-
-            for (uint8_t i = 0u; i < RgbDemo::leds_length; i++)
-            {
-                auto &rgb = rgb_demo.leds[i];
-                PIO0->TXF[sm_index] =
-                    (rgb.green << 24u) | (rgb.red << 16u) | (rgb.blue << 8u);
-            }
-        };
     }
     inline void initialize(us_tick_t tick, Core<_core> &core)
         requires(_core == 1)
@@ -107,6 +118,25 @@ class ToggleApp : public Core<_core>::App<ToggleApp<millis, _core>>
                 // handle action
                 (void)actionable;
             };
+
+        core.receiver.rgb_demo_handler = [&core](const RgbDemo &rgb_demo) {
+            for (uint8_t i = 0u; i < RgbDemo::leds_length; i++)
+            {
+                auto &rgb = rgb_demo.leds[i];
+                PIO0->TXF[sm_index] =
+                    (rgb.green << 24u) | (rgb.red << 16u) | (rgb.blue << 8u);
+            }
+        };
+
+        core.processor.handler = [&core](const char **words,
+                                         std::size_t count) {
+            core.log("%u words:", count);
+            for (std::size_t i = 0; i < count; i++)
+            {
+                core.log(" [%u]%s", i, words[i]);
+            }
+            core.flush_tx();
+        };
     }
 
     inline void loop(us_tick_t tick, Core<_core> &core)
@@ -133,50 +163,6 @@ class ToggleApp : public Core<_core>::App<ToggleApp<millis, _core>>
             core.command_buffer.push_n((char *)data, len);
             core.processor.poll();
             return len;
-        };
-        core.processor.handler = [&core](const char **words,
-                                         std::size_t count) {
-            // need an action struct that the cores can send each other
-            // clean up rp2350 runtime
-
-            if (!strcmp(words[0], "reset"))
-            {
-                // forward action to peer, then handle action self
-                // constraint-based 'action handler'
-
-                core.peer.flush_tx();
-                core.log("Handling 'reset'.");
-                // uart.flush_tx();
-
-                // shutdown core1
-
-                // signal core1 to shutdown app
-
-                // todo - also flush sio
-                // reset(false);
-            }
-            else if (!strcmp(words[0], "bootloader"))
-            {
-                // forward action to peer, then handle action self
-                // constraint-based 'action handler'
-
-                core.peer.flush_tx();
-                core.log("Handling 'bootloader'.");
-                // uart.flush_tx();
-
-                // signal core1 to shutdown app
-
-                // todo - also flush sio
-                // reset(true);
-            }
-            else
-            {
-                core.log("%u words", count);
-                for (std::size_t i = 0; i < count; i++)
-                {
-                    core.log("[%u]%s", i, words[i]);
-                }
-            }
         };
     }
 };

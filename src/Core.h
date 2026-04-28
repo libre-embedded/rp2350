@@ -145,6 +145,8 @@ template <uint8_t _core> class Core : public Coral::LogInterface<Core<_core>>
                 receiver.handle_message<>((const std::byte *)message.data(),
                                           len);
             };
+
+        // print boot reason
     }
 
     Uart uart;
@@ -179,6 +181,19 @@ template <uint8_t _core> class Core : public Coral::LogInterface<Core<_core>>
 
         /* Message. */
         ctx.vlog_impl(fmt, args);
+    }
+
+    inline void flush_tx(void)
+        requires(core == 0)
+    {
+        peer.flush_tx();
+        uart.flush_tx();
+    }
+
+    inline void flush_tx(void)
+        requires(core == 1)
+    {
+        peer.flush_tx();
     }
 
   protected:
