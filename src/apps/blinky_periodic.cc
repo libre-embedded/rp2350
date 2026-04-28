@@ -77,6 +77,22 @@ class ToggleApp : public Core<_core>::App<ToggleApp<millis, _core>>
 
         /* Set pin to output. */
         sm.INSTR = Pio::set<Pio::SetDst::PINDIRS, 1>();
+
+        /* Handle RGB LED messages. */
+        for (uint8_t i = 0u; i < RgbDemo::leds_length; i++)
+        {
+            PIO0->TXF[sm_index] = 0u;
+        }
+        core.receiver.rgb_demo_handler = [&core](const RgbDemo &rgb_demo) {
+            core.tx_data_buffer.template point<default_endian>(&rgb_demo);
+
+            for (uint8_t i = 0u; i < RgbDemo::leds_length; i++)
+            {
+                auto &rgb = rgb_demo.leds[i];
+                PIO0->TXF[sm_index] =
+                    (rgb.green << 24u) | (rgb.red << 16u) | (rgb.blue << 8u);
+            }
+        };
     }
     inline void initialize(us_tick_t tick, Core<_core> &core)
         requires(_core == 1)
@@ -101,15 +117,6 @@ class ToggleApp : public Core<_core>::App<ToggleApp<millis, _core>>
             core.log("%lu.%06lus", (uint32_t)(tick / 1000000),
                      (uint32_t)(tick % 1000000));
             LogIf(true);
-
-            if (!_core)
-            {
-                PIO0->TXF[sm_index] = 0x04040400;
-                PIO0->TXF[sm_index] = 0x00040400;
-                PIO0->TXF[sm_index] = 0x00000400;
-                PIO0->TXF[sm_index] = 0x00040000;
-                PIO0->TXF[sm_index] = 0x04000000;
-            }
         }
     }
 
