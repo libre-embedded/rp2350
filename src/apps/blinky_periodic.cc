@@ -45,9 +45,10 @@ class ToggleApp : public Core<_core>::App<ToggleApp<millis, _core>>
 
             // handle action
         };
-        core.receiver.rgb_demo_handler = [&core](const RgbDemo &rgb_demo) {
-            core.tx_data_buffer.template point<default_endian>(&rgb_demo);
-        };
+
+        /* This stub must be present (not entirely clear why). */
+        core.receiver.rgb_demo_handler =
+            []([[maybe_unused]] const RgbDemo &rgb_demo) {};
 
         /* Initialize RGB LED pin. */
         IO_BANK->set_GPIO15_CTRL_FUNCSEL(IO_BANK_GPIO15_CTRL_FUNCSEL::pio0_15);
@@ -84,6 +85,10 @@ class ToggleApp : public Core<_core>::App<ToggleApp<millis, _core>>
         /* Clear LEDs. */
         for (uint8_t i = 0u; i < RgbDemo::leds_length; i++)
         {
+            while (PIO0->get_FSTAT_TXFULL() & (1u << sm_index))
+            {
+                ;
+            }
             PIO0->TXF[sm_index] = 0u;
         }
     }
@@ -105,9 +110,20 @@ class ToggleApp : public Core<_core>::App<ToggleApp<millis, _core>>
             for (uint8_t i = 0u; i < RgbDemo::leds_length; i++)
             {
                 auto &rgb = rgb_demo.leds[i];
+
+                while (PIO0->get_FSTAT_TXFULL() & (1u << sm_index))
+                {
+                    ;
+                }
+
+                // switch shift direction in config and remove unnecessary
+                // shifts
                 PIO0->TXF[sm_index] =
                     (rgb.green << 24u) | (rgb.red << 16u) | (rgb.blue << 8u);
             }
+
+            /* Send feedback when complete for round-trip pacing. */
+            core.tx_data_buffer.template point<default_endian>(&rgb_demo);
         };
 
         core.processor.handler = [&core](const char **words,
