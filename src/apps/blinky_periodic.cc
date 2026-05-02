@@ -91,6 +91,15 @@ class ToggleApp : public Core<_core>::App<ToggleApp<millis, _core>>
             }
             PIO0->TXF[sm_index] = 0u;
         }
+
+        /* Wait for FIFO to be empty. */
+        while (!(PIO0->get_FSTAT_TXEMPTY() & (1u << sm_index)))
+        {
+            ;
+        }
+
+        /* Ensure reset is transmitted. */
+        core.sleep_us(50);
     }
     inline void initialize(us_tick_t tick, Core<_core> &core)
         requires(_core == 1)
@@ -111,16 +120,24 @@ class ToggleApp : public Core<_core>::App<ToggleApp<millis, _core>>
             {
                 auto &rgb = rgb_demo.leds[i];
 
+                /* Wait for FIFO to not be full. */
                 while (PIO0->get_FSTAT_TXFULL() & (1u << sm_index))
                 {
                     ;
                 }
 
-                // switch shift direction in config and remove unnecessary
-                // shifts
                 PIO0->TXF[sm_index] =
                     (rgb.green << 24u) | (rgb.red << 16u) | (rgb.blue << 8u);
             }
+
+            /* Wait for FIFO to be empty. */
+            while (!(PIO0->get_FSTAT_TXEMPTY() & (1u << sm_index)))
+            {
+                ;
+            }
+
+            /* Ensure reset is transmitted. */
+            // core.sleep_us(50);
 
             /* Send feedback when complete for round-trip pacing. */
             core.tx_data_buffer.template point<default_endian>(&rgb_demo);
@@ -139,12 +156,16 @@ class ToggleApp : public Core<_core>::App<ToggleApp<millis, _core>>
 
     inline void loop(us_tick_t tick, Core<_core> &core)
     {
+        (void)core;
+
         if (toggler.poll(tick))
         {
             SIO->GPIO_OUT_XOR = 1u << BLED_PIN;
+            /*
             core.log("%lu.%06lus", (uint32_t)(tick / 1000000),
                      (uint32_t)(tick % 1000000));
             LogIf(true);
+            */
         }
     }
 
