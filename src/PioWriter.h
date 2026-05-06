@@ -15,6 +15,8 @@ class PioProgramWriter
 
     uint8_t write_instr(pio_instr_t data);
 
+    void write_led_program(uint8_t &base, uint8_t &wrap);
+
   protected:
     uint8_t pc;
     volatile pio *instance;

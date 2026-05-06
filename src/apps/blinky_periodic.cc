@@ -54,19 +54,10 @@ class ToggleApp : public Core<_core>::App<ToggleApp<millis, _core>>
         IO_BANK->set_GPIO15_CTRL_FUNCSEL(IO_BANK_GPIO15_CTRL_FUNCSEL::pio0_15);
         PADS_BANK->clear_GPIO_ISO(RGB_LED_PIN);
 
-        auto *instance = PIO0;
-        auto writer = PioProgramWriter(instance);
+        auto *instance = pio_instance<0>();
 
-        static constexpr uint8_t T1 = 3u;
-        static constexpr uint8_t T2 = 2u;
-        static constexpr uint8_t T3 = 5u;
-
-        auto base = writer.write_instr(Pio::out<1, Pio::OutDst::X, T3 - 1>());
-        writer.write_instr(
-            Pio::jmp<Pio::JmpOp::NOT_X, ((1u << 4u) | (T1 - 1))>(base + 3));
-        writer.write_instr(
-            Pio::jmp<Pio::JmpOp::ALWAYS, ((1u << 4u) | (T2 - 1))>(base));
-        auto wrap = writer.write_instr(Pio::nop<T2 - 1>());
+        uint8_t base, wrap;
+        PioProgramWriter(instance).write_led_program(base, wrap);
 
         auto &sm = instance->SM[sm_index];
         sm.set_CLKDIV(0, 18); // 144M / (800k * (T1 + T2 + T3))
@@ -85,15 +76,15 @@ class ToggleApp : public Core<_core>::App<ToggleApp<millis, _core>>
         /* Clear LEDs. */
         for (uint8_t i = 0u; i < RgbDemo::leds_length; i++)
         {
-            while (PIO0->get_FSTAT_TXFULL() & (1u << sm_index))
+            while (instance->get_FSTAT_TXFULL() & (1u << sm_index))
             {
                 ;
             }
-            PIO0->TXF[sm_index] = 0u;
+            instance->TXF[sm_index] = 0u;
         }
 
         /* Wait for FIFO to be empty. */
-        while (!(PIO0->get_FSTAT_TXEMPTY() & (1u << sm_index)))
+        while (!(instance->get_FSTAT_TXEMPTY() & (1u << sm_index)))
         {
             ;
         }
@@ -116,22 +107,24 @@ class ToggleApp : public Core<_core>::App<ToggleApp<millis, _core>>
             };
 
         core.receiver.rgb_demo_handler = [&core](const RgbDemo &rgb_demo) {
+            auto *instance = pio_instance<0>();
+
             for (uint8_t i = 0u; i < RgbDemo::leds_length; i++)
             {
                 auto &rgb = rgb_demo.leds[i];
 
                 /* Wait for FIFO to not be full. */
-                while (PIO0->get_FSTAT_TXFULL() & (1u << sm_index))
+                while (instance->get_FSTAT_TXFULL() & (1u << sm_index))
                 {
                     ;
                 }
 
-                PIO0->TXF[sm_index] =
+                instance->TXF[sm_index] =
                     (rgb.green << 24u) | (rgb.red << 16u) | (rgb.blue << 8u);
             }
 
             /* Wait for FIFO to be empty. */
-            while (!(PIO0->get_FSTAT_TXEMPTY() & (1u << sm_index)))
+            while (!(instance->get_FSTAT_TXEMPTY() & (1u << sm_index)))
             {
                 ;
             }

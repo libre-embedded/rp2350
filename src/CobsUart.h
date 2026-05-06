@@ -150,14 +150,8 @@ template <uint8_t _core, uint8_t dma_offset = 0> class CobsUart
 
   protected:
     static inline volatile RP2XXX::uart *instance(void)
-        requires(_core == 0)
     {
-        return RP2XXX::UART0_2350;
-    }
-    static inline volatile RP2XXX::uart *instance(void)
-        requires(_core == 1)
-    {
-        return RP2XXX::UART1_2350;
+        return RP2XXX::uart_instance<2 + _core>();
     }
 
     inline void poll_tx_interrupt(void)

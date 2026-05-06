@@ -56,6 +56,9 @@ template <uint8_t _core> class Core : public Coral::LogInterface<Core<_core>>
             /* App initialization. */
             // constructor-based microsecond measurer
             auto tick = microseconds();
+
+            core.uart_stat_telemetry.current = tick;
+
             static_cast<T *>(this)->initialize(tick, core);
             auto delta = microseconds() - tick;
             core.log("initialization: %lu.%06lus", (uint32_t)(delta / 1000000),
@@ -64,32 +67,38 @@ template <uint8_t _core> class Core : public Coral::LogInterface<Core<_core>>
             /* App loop. */
             while (true)
             {
-                static_cast<T *>(this)->loop(microseconds(), core);
-                core_loop(core);
+                tick = microseconds();
+                static_cast<T *>(this)->loop(tick, core);
+                core_loop(tick, core);
                 core.dispatch_telemetry();
                 core.peer.poll();
             }
         }
 
       protected:
-        inline void core_loop(Core<_core> &core)
+        inline void core_loop(us_tick_t tick, Core<_core> &core)
             requires(_core == 0)
         {
             core.uart.poll();
 
-            if (core.uart.decoder.stats(
-                    &core.receiver.mcu_decoder.buffer_bytes,
-                    &core.receiver.mcu_decoder.dropped_bytes,
-                    &core.receiver.mcu_decoder.message_count))
+            if (core.uart_stat_telemetry.poll(tick))
             {
-                auto ctx = core.tx_data_buffer.context();
-                ctx.template point<default_endian>(&core.receiver.mcu_decoder);
+                if (core.uart.decoder.stats(
+                        &core.receiver.mcu_decoder.buffer_bytes,
+                        &core.receiver.mcu_decoder.dropped_bytes,
+                        &core.receiver.mcu_decoder.message_count))
+                {
+                    auto ctx = core.tx_data_buffer.context();
+                    ctx.template point<default_endian>(
+                        &core.receiver.mcu_decoder);
+                }
             }
         }
 
-        inline void core_loop(Core<_core> &core)
+        inline void core_loop(us_tick_t tick, Core<_core> &core)
             requires(_core == 1)
         {
+            (void)tick;
             (void)core;
         }
     };
@@ -172,6 +181,7 @@ template <uint8_t _core> class Core : public Coral::LogInterface<Core<_core>>
     StructReceiver receiver;
     CommandProcessor::Buffer command_buffer;
     CommandProcessor processor;
+    Millis<100> uart_stat_telemetry;
 
     static constexpr auto message_depth = 4;
     static constexpr auto buffer_depth = Uart::TxBuffer::Depth / message_depth;
